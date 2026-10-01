@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { computeSdmMac, parseKey } from "@/lib/cmac";
-import { processTap, type RedeemStatus, type TapStore } from "@/lib/tap";
+import { checkTapUrl, processTap, renderClaimPage, type RedeemStatus, type TapStore } from "@/lib/tap";
 
 /** supabase/schema.sql の redeem_tap() と同じ意味論を持つインメモリ実装 */
 class MemoryTapStore implements TapStore {
@@ -84,5 +84,25 @@ describe("processTap", () => {
     expect((await processTap(url, "alice", { key, store })).kind).toBe("error");
     expect(await processTap(url, "alice", { key, store })).toEqual({ kind: "granted" });
     expect(store.balances.get("alice")).toBe(1);
+  });
+});
+
+describe("GET /t（URL を開いただけ）では投票権を消費しない", () => {
+  it("正しい URL は検証に通るが、ストアには一切触れない", () => {
+    const params = checkTapUrl(tapUrl(40), key);
+    expect(params).not.toBeNull();
+    expect(params!.ctr).toBe(40);
+  });
+
+  it("改ざん URL は検証で弾く", () => {
+    expect(checkTapUrl({ ...tapUrl(41), ctr: "00002A" }, key)).toBeNull();
+  });
+
+  it("返すページは POST /t を自動送信するフォーム", () => {
+    const url = tapUrl(42);
+    const html = renderClaimPage(checkTapUrl(url, key)!);
+    expect(html).toContain('<form id="claim" method="post" action="/t">');
+    expect(html).toContain(`name="cmac" value="${url.cmac}"`);
+    expect(html).toContain('document.getElementById("claim").submit()');
   });
 });
