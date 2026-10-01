@@ -1,0 +1,49 @@
+import Link from "next/link";
+
+export const dynamic = "force-dynamic";
+
+const MESSAGES: Record<string, { title: string; body: string }> = {
+  used: {
+    title: "このURLは使用済みです",
+    body: "このタップはすでに投票権に交換されています。履歴やブックマークからは再度受け取れません。食品を購入したら、もう一度タグにタッチしてください。",
+  },
+  invalid: {
+    title: "無効なURLです",
+    body: "タグの読み取りに失敗したか、URLが正しくありません。もう一度タグにスマホをタッチしてください。",
+  },
+  cookie: {
+    title: "Cookieが無効になっています",
+    body: "投票権の保存にCookieを使います。ブラウザの設定でCookieを有効にしてから、もう一度タグにタッチしてください。",
+  },
+  retry: {
+    title: "通信エラーが発生しました",
+    body: "投票権はまだ消費されていません。電波の良い場所で「もう一度試す」を押してください。",
+  },
+};
+
+export default async function TapErrorPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ reason?: string; next?: string }>;
+}) {
+  const { reason, next } = await searchParams;
+  const msg = MESSAGES[reason ?? ""] ?? MESSAGES.invalid;
+  // 再試行先は自サイトの /t のみ許可（オープンリダイレクト防止）
+  const retryHref = reason === "retry" && next && next.startsWith("/t?") ? next : null;
+
+  return (
+    <main>
+      <h1>{msg.title}</h1>
+      <div className={`banner ${reason === "retry" ? "warn" : "err"}`}>{msg.body}</div>
+      {retryHref && (
+        // 通常の <a> で完全な再リクエストを行う
+        <a className="btn" href={retryHref} style={{ marginBottom: 12 }}>
+          もう一度試す
+        </a>
+      )}
+      <Link className="btn secondary" href="/">
+        投票ページへ
+      </Link>
+    </main>
+  );
+}

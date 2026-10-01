@@ -1,0 +1,86 @@
+import { currentSessionId } from "@/lib/current-session";
+import { getSessionView, listActiveOrganizations } from "@/lib/queries";
+import VoteForm from "./vote-form";
+import TapBanner from "./tap-banner";
+
+export const runtime = "nodejs";
+export const dynamic = "force-dynamic";
+
+export default async function Home({
+  searchParams,
+}: {
+  searchParams: Promise<{ tap?: string }>;
+}) {
+  const { tap } = await searchParams;
+  const sessionId = await currentSessionId();
+
+  let data;
+  try {
+    const [orgs, view] = await Promise.all([
+      listActiveOrganizations(),
+      sessionId ? getSessionView(sessionId) : Promise.resolve(null),
+    ]);
+    data = { orgs, view };
+  } catch (e) {
+    console.error("[home] load failed", e);
+    return (
+      <main>
+        <h1>フードバザー投票</h1>
+        <div className="banner warn">
+          通信エラーで読み込めませんでした。投票権は失われていません。少し待ってから再読み込みしてください。
+        </div>
+        <a className="btn" href="/">再読み込み</a>
+      </main>
+    );
+  }
+
+  const { orgs, view } = data;
+  const balance = view?.balance ?? 0;
+  const orgName = new Map(orgs.map((o) => [o.id, o.name]));
+
+  return (
+    <main>
+      <h1>フードバザー投票</h1>
+      <TapBanner tap={tap} />
+
+      <section className="card balance">
+        <div className="label">あなたの投票権</div>
+        <div>
+          <span className="num">{balance}</span>
+          <span className="unit">票</span>
+        </div>
+      </section>
+
+      {balance === 0 ? (
+        <section className="card empty">
+          <p className="big">食品を購入してタグにタッチしてください</p>
+          <p>購入1回ごとに投票権が1個もらえます。好きなだけ貯めてから、まとめて投票できます。</p>
+        </section>
+      ) : (
+        <VoteForm organizations={orgs} balance={balance} />
+      )}
+
+      {view && view.history.length > 0 && (
+        <section className="card">
+          <h2 style={{ marginTop: 0 }}>あなたの投票履歴</h2>
+          <ul className="history">
+            {view.history.map((h, i) => (
+              <li key={i}>
+                {orgName.get(h.organizationId) ?? "（終了した団体）"}：{h.count}票
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <section className="notice">
+        <p style={{ margin: 0 }}>
+          <strong>ご注意：</strong>
+          投票権はこのブラウザのCookieに紐づいて保存されます。
+          <strong>Cookieの削除、プライベートブラウズ、別のブラウザ・端末での閲覧では投票権を引き継げず、復旧もできません。</strong>
+          タグにタッチしたときに開くブラウザのまま投票してください。有効期限は3日間です。
+        </p>
+      </section>
+    </main>
+  );
+}
