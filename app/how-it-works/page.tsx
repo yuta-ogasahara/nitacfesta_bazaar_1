@@ -24,7 +24,6 @@ export default function HowItWorks() {
           <li><a href="#cmac">署名の計算（体験デモ）</a></li>
           <li><a href="#forge">なぜ偽造できないのか</a></li>
           <li><a href="#replay">同じURLを使い回せない理由</a></li>
-          <li><a href="#preview">開発中に起きたバグの話</a></li>
           <li><a href="#session">ログインなしで投票権を管理する</a></li>
           <li><a href="#vote">二重投票を防ぐ</a></li>
           <li><a href="#stack">使っている技術</a></li>
@@ -135,25 +134,9 @@ export default function HowItWorks() {
         </div>
       </section>
 
-      <section id="preview">
-        <h2><span className="sec-num">6</span>開発中に起きたバグの話</h2>
-        <p>
-          テスト中、URLをメッセージアプリで自分のスマホに送って開いたら、
-          <strong>4つとも「使用済み」</strong>になってしまったことがありました。
-        </p>
-        <p>
-          サーバーの記録を調べると、本人が開く十数秒前に、4つのURLが<strong>同じ秒に、別々の誰か</strong>によって開かれていました。犯人は、メッセージアプリがリンクのプレビュー（サムネイル）を作るためのアクセスでした。
-        </p>
-        <p>
-          そこで、URLを開いただけ（HTTPの <span className="mono">GET</span>）では投票権を使わず、開いたページが自動で送り直す <span className="mono">POST</span> で初めて投票権を渡すように変えました。プレビューを作るプログラムはページ内のJavaScriptを実行しないので、勝手に投票権を使われることはなくなりました。
-        </p>
-        <p className="muted small">
-          「GETでデータを変更してはいけない」というWebの原則を、身をもって体験した出来事でした。
-        </p>
-      </section>
 
       <section id="session">
-        <h2><span className="sec-num">7</span>ログインなしで投票権を管理する</h2>
+        <h2><span className="sec-num">6</span>ログインなしで投票権を管理する</h2>
         <p>
           来場者に会員登録をしてもらうのは大変なので、このシステムにはログインがありません。代わりに、最初にアクセスしたときにランダムな合言葉（256ビットの乱数）を作り、ブラウザの <strong>Cookie</strong> に保存しています。
         </p>
@@ -171,7 +154,7 @@ export default function HowItWorks() {
       </section>
 
       <section id="vote">
-        <h2><span className="sec-num">8</span>二重投票を防ぐ</h2>
+        <h2><span className="sec-num">7</span>二重投票を防ぐ</h2>
         <p>
           「投票する」ボタンを押すと、サーバーは次の処理を<strong>1つのトランザクション</strong>として実行します。途中で失敗したら全部なかったことになるので、「票は入ったのに残高が減らない」といった中途半端な状態になりません。
         </p>
@@ -187,7 +170,7 @@ export default function HowItWorks() {
       </section>
 
       <section id="stack">
-        <h2><span className="sec-num">9</span>使っている技術</h2>
+        <h2><span className="sec-num">8</span>使っている技術</h2>
         <table className="stack">
           <tbody>
             <tr><th>NFCタグ</th><td>NXP NTAG 424 DNA（AES-128, SUN/SDM）</td></tr>
