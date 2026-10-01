@@ -1,19 +1,23 @@
 :root {
-  --bg: #fff8f0;
+  --bg: #fbf7f6;
   --card: #ffffff;
   --text: #222;
   --muted: #666;
-  --accent: #ff7a00;
-  --accent-dark: #d96400;
+  --accent: #9f3b42;
+  --accent-dark: #7e2e34;
+  --tint: #f5eceb;
+  --tint-strong: #f3e2e3;
+  --tint-border: #e3c6c8;
   --ok: #1a8f3c;
   --ok-bg: #e7f7ec;
   --warn: #b45309;
   --warn-bg: #fff4e0;
   --err: #c62828;
   --err-bg: #fdecea;
-  --border: #eadfd3;
+  --border: #e9dedd;
 }
 * { box-sizing: border-box; }
+a { color: var(--accent); }
 html, body { margin: 0; padding: 0; }
 body {
   background: var(--bg);
@@ -36,7 +40,7 @@ h2 { font-size: 1.1rem; margin: 24px 0 8px; }
 .banner.ok { background: var(--ok-bg); color: var(--ok); }
 .banner.warn { background: var(--warn-bg); color: var(--warn); }
 .banner.err { background: var(--err-bg); color: var(--err); }
-.notice { font-size: 0.85rem; color: var(--muted); background: #f6f1ea; border-radius: 12px; padding: 12px 14px; }
+.notice { font-size: 0.85rem; color: var(--muted); background: var(--tint); border-radius: 12px; padding: 12px 14px; }
 .notice strong { color: var(--text); }
 .org { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--border); }
 .org:last-child { border-bottom: none; }
@@ -113,13 +117,13 @@ h2 { font-size: 1.1rem; margin: 24px 0 8px; }
   .flow-box { flex: 1; }
   .flow-arrow { transform: none; }
 }
-.url-anatomy .mono { background: #f6f1ea; border-radius: 8px; padding: 10px; font-size: 0.9rem; }
+.url-anatomy .mono { background: var(--tint); border-radius: 8px; padding: 10px; font-size: 0.9rem; }
 .url-anatomy dl { margin: 12px 0 0; }
 .url-anatomy dt { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; margin-top: 8px; }
 .url-anatomy dd { margin: 0 0 0 1em; font-size: 0.9rem; }
 .points { padding-left: 1.3em; }
 .points li { margin-bottom: 8px; }
-.aside { background: #fff4e0; border-color: #f5d9a8; font-size: 0.92rem; line-height: 1.8; }
+.aside { background: var(--tint-strong); border-color: var(--tint-border); font-size: 0.92rem; line-height: 1.8; }
 .stack { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
 .stack th, .stack td { border-bottom: 1px solid var(--border); padding: 8px 6px; text-align: left; vertical-align: top; }
 .stack th { white-space: nowrap; width: 7em; }
