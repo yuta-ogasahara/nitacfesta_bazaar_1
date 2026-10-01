@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { currentSessionId } from "@/lib/current-session";
 import { getSessionView, listActiveOrganizations } from "@/lib/queries";
 import VoteForm from "./vote-form";
@@ -81,6 +82,10 @@ export default async function Home({
           タグにタッチしたときに開くブラウザのまま投票してください。有効期限は3日間です。
         </p>
       </section>
+
+      <p className="center small" style={{ marginTop: 24 }}>
+        <Link href="/how-it-works">このシステムのしくみ（技術解説）→</Link>
+      </p>
     </main>
   );
 }
