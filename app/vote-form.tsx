@@ -71,8 +71,8 @@ export default function VoteForm({ organizations, balance }: { organizations: Or
         keyRef.current = null;
         setCounts({});
         setConfirming(false);
-        setMessage({ kind: "ok", text: `${total}票を投票しました。ありがとうございました！` });
-        router.refresh();
+        // 残高が 0 になるとこのフォームごと消えるので、完了メッセージはページ側（TapBanner）で出す
+        router.replace(`/?voted=${total}`);
       } else if (body.status === "insufficient") {
         keyRef.current = null;
         setConfirming(false);
@@ -104,7 +104,7 @@ export default function VoteForm({ organizations, balance }: { organizations: Or
     <>
       {message && <div className={`banner ${message.kind}`}>{message.text}</div>}
 
-      <section className="card">
+      <div className="vote-select">
         <h2 style={{ marginTop: 0 }}>投票先を選ぶ</h2>
         {organizations.length === 0 && <p>現在、投票先の団体はありません。</p>}
         {organizations.map((o) => {
@@ -127,7 +127,7 @@ export default function VoteForm({ organizations, balance }: { organizations: Or
             </div>
           );
         })}
-      </section>
+      </div>
 
       <div className="footer-bar">
         <div className="inner">

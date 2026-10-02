@@ -12,9 +12,9 @@ export const dynamic = "force-dynamic";
 export default async function Home({
   searchParams,
 }: {
-  searchParams: Promise<{ tap?: string }>;
+  searchParams: Promise<{ tap?: string; voted?: string }>;
 }) {
-  const { tap } = await searchParams;
+  const { tap, voted } = await searchParams;
   const sessionId = await currentSessionId();
 
   let data;
@@ -46,30 +46,34 @@ export default async function Home({
     <main className="home">
       <FestaLogo />
       <h1>フードバザー投票</h1>
-      <TapBanner tap={tap} />
+      {/* key を毎回変えて、続けて投票したときもメッセージを出し直す */}
+      <TapBanner key={`${tap ?? ""}-${voted ?? ""}-${Date.now()}`} tap={tap} voted={voted} />
       <TabGuard />
 
-      <section className="card balance">
-        <div className="label">あなたの投票権</div>
-        <div>
-          <span className="num">{balance}</span>
-          <span className="unit">票</span>
+      {/* 残高と投票先は「何票をどこに入れるか」というひとつながりの操作なので、1 つのブロックにまとめて線で区切る */}
+      <section className="card panel">
+        <div className="balance">
+          <div className="label">あなたの投票権</div>
+          <div>
+            <span className="num">{balance}</span>
+            <span className="unit">票</span>
+          </div>
         </div>
+        <hr className="panel-divider" />
+        {voting.closed ? (
+          <div className="empty">
+            <p className="big">投票は締め切りました</p>
+            <p>ご参加ありがとうございました。結果の発表をお待ちください。</p>
+          </div>
+        ) : balance === 0 ? (
+          <div className="empty">
+            <p className="big">食品を購入してタグにタッチしてください</p>
+            <p>購入1回ごとに投票権が1個もらえます。好きなだけ貯めてから、まとめて投票できます。</p>
+          </div>
+        ) : (
+          <VoteForm organizations={orgs} balance={balance} />
+        )}
       </section>
-
-      {voting.closed ? (
-        <section className="card empty">
-          <p className="big">投票は締め切りました</p>
-          <p>ご参加ありがとうございました。結果の発表をお待ちください。</p>
-        </section>
-      ) : balance === 0 ? (
-        <section className="card empty">
-          <p className="big">食品を購入してタグにタッチしてください</p>
-          <p>購入1回ごとに投票権が1個もらえます。好きなだけ貯めてから、まとめて投票できます。</p>
-        </section>
-      ) : (
-        <VoteForm organizations={orgs} balance={balance} />
-      )}
 
       {view && view.history.length > 0 && (
         <section className="card">
