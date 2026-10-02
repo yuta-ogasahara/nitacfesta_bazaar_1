@@ -72,7 +72,8 @@ export default function VoteForm({ organizations, balance }: { organizations: Or
         setCounts({});
         setConfirming(false);
         // 残高が 0 になるとこのフォームごと消えるので、完了メッセージはページ側（TapBanner）で出す
-        router.replace(`/?voted=${total}`);
+        // n は送信ごとの番号。続けて同じ票数を投票しても、メッセージを出し直せるようにする
+        router.replace(`/?voted=${total}&n=${Date.now()}`);
       } else if (body.status === "insufficient") {
         keyRef.current = null;
         setConfirming(false);

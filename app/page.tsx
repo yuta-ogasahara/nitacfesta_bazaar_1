@@ -12,9 +12,9 @@ export const dynamic = "force-dynamic";
 export default async function Home({
   searchParams,
 }: {
-  searchParams: Promise<{ tap?: string; voted?: string }>;
+  searchParams: Promise<{ tap?: string; voted?: string; n?: string }>;
 }) {
-  const { tap, voted } = await searchParams;
+  const { tap, voted, n } = await searchParams;
   const sessionId = await currentSessionId();
 
   let data;
@@ -46,8 +46,8 @@ export default async function Home({
     <main className="home">
       <FestaLogo />
       <h1>フードバザー投票</h1>
-      {/* key を毎回変えて、続けて投票したときもメッセージを出し直す */}
-      <TapBanner key={`${tap ?? ""}-${voted ?? ""}-${Date.now()}`} tap={tap} voted={voted} />
+      {/* 投票を送ったときだけ作り直す（残高の再読み込みでは作り直さず、一度消したメッセージを再び出さない） */}
+      <TapBanner key={`${tap ?? ""}-${voted ?? ""}-${n ?? ""}`} tap={tap} voted={voted} />
       <TabGuard />
 
       {/* 残高と投票先は「何票をどこに入れるか」というひとつながりの操作なので、1 つのブロックにまとめて線で区切る */}
