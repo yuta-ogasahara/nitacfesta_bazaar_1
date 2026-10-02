@@ -47,3 +47,18 @@ export async function getSessionView(sessionId: string) {
     ),
   };
 }
+
+export interface VotingStatus {
+  closed: boolean;
+  closedAt: string | null;
+}
+
+export async function getVotingStatus(): Promise<VotingStatus> {
+  const { data, error } = await db()
+    .from("settings")
+    .select("voting_closed, voting_closed_at")
+    .eq("id", true)
+    .maybeSingle();
+  if (error) throw error;
+  return { closed: data?.voting_closed ?? false, closedAt: data?.voting_closed_at ?? null };
+}

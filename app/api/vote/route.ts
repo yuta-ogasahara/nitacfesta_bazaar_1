@@ -42,6 +42,7 @@ export async function POST(request: NextRequest) {
     case "duplicate":
       return json(result);
     case "insufficient":
+    case "closed":
       return json(result, 409);
     case "no_session":
       return json({ status: "insufficient", balance: 0 }, 409);

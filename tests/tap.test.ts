@@ -106,3 +106,15 @@ describe("GET /t（URL を開いただけ）では投票権を消費しない", 
     expect(html).toContain('document.getElementById("claim").submit()');
   });
 });
+
+describe("投票の締め切り後", () => {
+  it("正しい URL でも closed を返し、投票権は付与されない", async () => {
+    const store: TapStore = { redeem: async () => "closed" };
+    expect(await processTap(tapUrl(50), "alice", { key, store })).toEqual({ kind: "closed" });
+  });
+
+  it("改ざん URL は締め切りに関係なく invalid", async () => {
+    const store: TapStore = { redeem: async () => "closed" };
+    expect(await processTap({ ...tapUrl(51), cmac: "0123456789ABCDEF" }, "alice", { key, store })).toEqual({ kind: "invalid" });
+  });
+});

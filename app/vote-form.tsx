@@ -79,6 +79,12 @@ export default function VoteForm({ organizations, balance }: { organizations: Or
         setMessage({ kind: "err", text: "投票権が足りません。画面を更新しました。" });
         setCounts({});
         router.refresh();
+      } else if (body.status === "closed") {
+        keyRef.current = null;
+        setConfirming(false);
+        setCounts({});
+        setMessage({ kind: "err", text: "投票は締め切られました。" });
+        router.refresh();
       } else if (body.status === "invalid") {
         keyRef.current = null;
         setConfirming(false);

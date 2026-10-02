@@ -75,6 +75,16 @@ create index if not exists votes_org_idx on public.votes (organization_id);
 create index if not exists votes_session_idx on public.votes (session_id);
 
 -- ---------------------------------------------------------------------
+-- 設定（1 行だけ）。投票の締め切り状態を持つ
+-- ---------------------------------------------------------------------
+create table if not exists public.settings (
+  id               boolean primary key default true check (id),
+  voting_closed    boolean not null default false,
+  voting_closed_at timestamptz
+);
+insert into public.settings (id) values (true) on conflict (id) do nothing;
+
+-- ---------------------------------------------------------------------
 -- RLS: 全テーブル有効化・ポリシーなし → anon / authenticated からは一切読めない。
 -- アプリはサーバー側で service_role キーを使う（RLS をバイパス）
 -- ---------------------------------------------------------------------
@@ -84,6 +94,7 @@ alter table public.sessions      enable row level security;
 alter table public.taps          enable row level security;
 alter table public.vote_requests enable row level security;
 alter table public.votes         enable row level security;
+alter table public.settings      enable row level security;
 
 -- =====================================================================
 -- 関数
@@ -94,6 +105,7 @@ alter table public.votes         enable row level security;
 --   status = 'ok'           : 付与成功
 --          = 'already_mine' : 同じセッションが既に使用済み（再送）。付与済みなので成功扱い
 --          = 'used'         : 他のセッションが使用済み
+--          = 'closed'       : 投票が締め切られている（何も記録しない）
 -- ---------------------------------------------------------------------
 create or replace function public.redeem_tap(p_session text, p_uid text, p_ctr integer)
 returns table (status text, balance integer)
@@ -102,9 +114,18 @@ security definer
 set search_path = public
 as $$
 declare
-  v_owner text;
-  v_bal   integer;
+  v_owner  text;
+  v_bal    integer;
+  v_closed boolean;
 begin
+  -- 締め切り操作と同時に走っても取りこぼさないよう、設定行を共有ロックして読む
+  select st.voting_closed into v_closed from settings st where st.id for share;
+  if coalesce(v_closed, false) then
+    select s.balance into v_bal from sessions s where s.id = p_session;
+    return query select 'closed'::text, coalesce(v_bal, 0);
+    return;
+  end if;
+
   insert into sessions (id) values (p_session) on conflict (id) do nothing;
 
   insert into taps (uid, ctr, session_id) values (p_uid, p_ctr, p_session)
@@ -133,7 +154,7 @@ $$;
 -- 投票確定: 残高チェック・減算・票記録を単一トランザクションで行う
 --   p_allocations = [{"organization_id": 1, "count": 2}, ...]
 --   戻り値 jsonb: { status, balance }
---     status = 'ok' | 'duplicate' | 'insufficient' | 'invalid' | 'no_session'
+--     status = 'ok' | 'duplicate' | 'insufficient' | 'invalid' | 'no_session' | 'closed'
 -- ---------------------------------------------------------------------
 create or replace function public.cast_votes(p_session text, p_key text, p_allocations jsonb)
 returns jsonb
@@ -147,6 +168,7 @@ declare
   v_items   integer;
   v_valid   integer;
   v_distinct integer;
+  v_closed  boolean;
 begin
   -- 同一セッションの並行リクエストを直列化する
   select s.balance into v_bal from sessions s where s.id = p_session for update;
@@ -158,6 +180,12 @@ begin
   if exists (select 1 from vote_requests r
               where r.session_id = p_session and r.idempotency_key = p_key) then
     return jsonb_build_object('status', 'duplicate', 'balance', v_bal);
+  end if;
+
+  -- 締め切り後は受け付けない（締め切り前に受け付けた投票の再送は上の duplicate で成功扱い）
+  select st.voting_closed into v_closed from settings st where st.id for share;
+  if coalesce(v_closed, false) then
+    return jsonb_build_object('status', 'closed', 'balance', v_bal);
   end if;
 
   if p_allocations is null or jsonb_typeof(p_allocations) <> 'array' then
@@ -230,6 +258,8 @@ as $$
   )
   select jsonb_build_object(
     'generated_at', now(),
+    'voting', (select jsonb_build_object('closed', st.voting_closed, 'closed_at', st.voting_closed_at)
+                 from settings st where st.id),
     'summary', jsonb_build_object(
       'sessions',       (select count(*) from sessions),
       'taps',           (select count(*) from taps),
@@ -297,10 +327,34 @@ begin
 end;
 $$;
 
+-- ---------------------------------------------------------------------
+-- 投票の締め切り / 再開（管理画面のボタンから呼ぶ）
+-- ---------------------------------------------------------------------
+create or replace function public.set_voting_closed(p_closed boolean)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_result jsonb;
+begin
+  -- 処理中のタッチ・投票（設定行を共有ロック中）が終わるのを待ってから切り替わる
+  update settings st
+     set voting_closed = p_closed,
+         voting_closed_at = case when p_closed then coalesce(st.voting_closed_at, now()) else null end
+   where st.id
+  returning jsonb_build_object('closed', st.voting_closed, 'closed_at', st.voting_closed_at) into v_result;
+  return v_result;
+end;
+$$;
+
 revoke all on function public.admin_summary()                            from public, anon, authenticated;
 revoke all on function public.admin_suspicious(integer, integer, integer) from public, anon, authenticated;
 grant execute on function public.admin_summary()                            to service_role;
 grant execute on function public.admin_suspicious(integer, integer, integer) to service_role;
+revoke all on function public.set_voting_closed(boolean) from public, anon, authenticated;
+grant execute on function public.set_voting_closed(boolean) to service_role;
 
 -- 関数は service_role からのみ実行可能にする
 revoke all on function public.redeem_tap(text, text, integer)   from public, anon, authenticated;

@@ -12,7 +12,7 @@ export const supabaseTapStore: TapStore = {
     if (error) throw error;
     const row = Array.isArray(data) ? data[0] : data;
     const status = row?.status as RedeemStatus | undefined;
-    if (status !== "ok" && status !== "already_mine" && status !== "used") {
+    if (status !== "ok" && status !== "already_mine" && status !== "used" && status !== "closed") {
       throw new Error(`unexpected redeem_tap result: ${JSON.stringify(data)}`);
     }
     return status;

@@ -15,6 +15,10 @@ const MESSAGES: Record<string, { title: string; body: string }> = {
     title: "Cookieが無効になっています",
     body: "投票権の保存にCookieを使います。ブラウザの設定でCookieを有効にしてから、もう一度タグにタッチしてください。",
   },
+  closed: {
+    title: "投票は締め切りました",
+    body: "投票の受け付けは終了しました。ご参加ありがとうございました。結果の発表をお待ちください。",
+  },
   retry: {
     title: "通信エラーが発生しました",
     body: "投票権はまだ消費されていません。電波の良い場所で「もう一度試す」を押してください。",

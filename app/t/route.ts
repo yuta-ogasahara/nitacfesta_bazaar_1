@@ -76,6 +76,8 @@ export async function POST(request: NextRequest) {
       return redirect(request, "/?tap=already");
     case "used":
       return redirect(request, "/tap-error?reason=used");
+    case "closed":
+      return redirect(request, "/tap-error?reason=closed");
     case "invalid":
       return redirect(request, "/tap-error?reason=invalid");
     case "error":

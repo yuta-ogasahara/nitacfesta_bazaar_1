@@ -1,6 +1,6 @@
 import { parseSunParams, verifySunMac, type SunParams } from "./cmac";
 
-export type RedeemStatus = "ok" | "already_mine" | "used";
+export type RedeemStatus = "ok" | "already_mine" | "used" | "closed";
 
 /** uid+ctr の記録と残高加算を原子的に行うストア（本番は Supabase の redeem_tap） */
 export interface TapStore {
@@ -11,6 +11,7 @@ export type TapResult =
   | { kind: "granted" }
   | { kind: "already_mine" }
   | { kind: "used" }
+  | { kind: "closed" }
   | { kind: "invalid" }
   | { kind: "error"; error: unknown };
 
@@ -33,6 +34,7 @@ export async function processTap(
     const status = await deps.store.redeem(sessionId, params.uid, params.ctr);
     if (status === "ok") return { kind: "granted" };
     if (status === "already_mine") return { kind: "already_mine" };
+    if (status === "closed") return { kind: "closed" };
     return { kind: "used" };
   } catch (error) {
     return { kind: "error", error };

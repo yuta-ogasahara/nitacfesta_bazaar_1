@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { currentSessionId } from "@/lib/current-session";
-import { getSessionView, listActiveOrganizations } from "@/lib/queries";
+import { getSessionView, getVotingStatus, listActiveOrganizations } from "@/lib/queries";
 import VoteForm from "./vote-form";
 import TapBanner from "./tap-banner";
 import TabGuard from "./tab-guard";
@@ -18,11 +18,12 @@ export default async function Home({
 
   let data;
   try {
-    const [orgs, view] = await Promise.all([
+    const [orgs, view, voting] = await Promise.all([
       listActiveOrganizations(),
       sessionId ? getSessionView(sessionId) : Promise.resolve(null),
+      getVotingStatus(),
     ]);
-    data = { orgs, view };
+    data = { orgs, view, voting };
   } catch (e) {
     console.error("[home] load failed", e);
     return (
@@ -36,7 +37,7 @@ export default async function Home({
     );
   }
 
-  const { orgs, view } = data;
+  const { orgs, view, voting } = data;
   const balance = view?.balance ?? 0;
   const orgName = new Map(orgs.map((o) => [o.id, o.name]));
 
@@ -54,7 +55,12 @@ export default async function Home({
         </div>
       </section>
 
-      {balance === 0 ? (
+      {voting.closed ? (
+        <section className="card empty">
+          <p className="big">投票は締め切りました</p>
+          <p>ご参加ありがとうございました。結果の発表をお待ちください。</p>
+        </section>
+      ) : balance === 0 ? (
         <section className="card empty">
           <p className="big">食品を購入してタグにタッチしてください</p>
           <p>購入1回ごとに投票権が1個もらえます。好きなだけ貯めてから、まとめて投票できます。</p>

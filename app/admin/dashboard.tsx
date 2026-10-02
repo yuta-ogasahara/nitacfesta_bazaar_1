@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import type { AdminSummary, SuspiciousResult } from "@/lib/admin";
+import type { AdminSummary, SuspiciousResult, VotingState } from "@/lib/admin";
 
 // DB の負荷を抑えるため 10 秒間隔。タブが裏にある間は更新しない
 const POLL_MS = 10000;
@@ -60,6 +60,11 @@ export default function Dashboard() {
       <p className="center" style={{ color: "var(--muted)", fontSize: "0.85rem" }}>
         {error ? "⚠ 更新失敗（再試行中）・" : ""}最終更新 {fmt(stats.generated_at)}（{POLL_MS / 1000}秒ごとに自動更新）
       </p>
+
+      <VotingControl
+        voting={stats.voting}
+        onChanged={(voting) => setStats((prev) => (prev ? { ...prev, voting } : prev))}
+      />
 
       <section className="card kpis">
         <div className="kpi"><div className="v">{stats.summary.votes}</div><div className="k">総投票数</div></div>
@@ -180,6 +185,86 @@ function SuspiciousPanel() {
               {result.items.length === 0 && <tr><td colSpan={7}>該当なし</td></tr>}
             </tbody>
           </table>
+        </div>
+      )}
+    </section>
+  );
+}
+
+/** 投票の締め切り / 再開。誤操作を防ぐため確認画面を挟む */
+function VotingControl({ voting, onChanged }: { voting: VotingState; onChanged: (v: VotingState) => void }) {
+  const [confirming, setConfirming] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState(false);
+  const next = !voting.closed; // 押したときに切り替わる先
+
+  async function apply() {
+    setSending(true);
+    setError(false);
+    try {
+      const res = await fetch("/api/admin/voting", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ closed: next }),
+      });
+      if (!res.ok) throw new Error(String(res.status));
+      onChanged((await res.json()) as VotingState);
+      setConfirming(false);
+    } catch {
+      setError(true);
+    } finally {
+      setSending(false);
+    }
+  }
+
+  return (
+    <section className={`card voting ${voting.closed ? "closed" : "open"}`}>
+      <div className="voting-row">
+        <div>
+          <div className="voting-label">投票の受付</div>
+          <div className="voting-state">
+            {voting.closed ? `締め切り済み（${fmt(voting.closed_at)}）` : "受付中"}
+          </div>
+        </div>
+        <button
+          className={`btn ${voting.closed ? "secondary" : ""}`}
+          type="button"
+          style={{ width: "auto", padding: "10px 18px", fontSize: "0.95rem" }}
+          onClick={() => setConfirming(true)}
+        >
+          {voting.closed ? "受付を再開する" : "投票を締め切る"}
+        </button>
+      </div>
+      {voting.closed && (
+        <p className="voting-note">
+          結果を確定するため、<a href="/api/admin/export?type=organizations">団体別得票</a>と
+          <a href="/api/admin/export?type=votes">全投票</a>の CSV を保存してください。
+        </p>
+      )}
+
+      {confirming && (
+        <div className="modal-bg stale-bg" role="dialog" aria-modal="true" onClick={() => !sending && setConfirming(false)}>
+          <div className="modal stale" onClick={(e) => e.stopPropagation()}>
+            <h2 style={{ marginTop: 0 }}>{next ? "投票を締め切りますか？" : "投票の受付を再開しますか？"}</h2>
+            {next ? (
+              <ul>
+                <li>来場者は投票できなくなります（処理中の投票は完了を待ってから締め切ります）</li>
+                <li>タグにタッチしても投票権はもらえず、「投票は締め切りました」と表示されます</li>
+                <li>誤って押した場合は「受付を再開する」で元に戻せます</li>
+              </ul>
+            ) : (
+              <p>来場者は再び、タッチで投票権をもらい、投票できるようになります。</p>
+            )}
+            {error && <div className="banner err">切り替えに失敗しました。もう一度お試しください。</div>}
+            <div className="actions">
+              <button className="btn" type="button" disabled={sending} onClick={apply}>
+                {sending ? "切り替え中…" : next ? "締め切る" : "再開する"}
+              </button>
+              <button className="btn secondary" type="button" disabled={sending} onClick={() => setConfirming(false)}>
+                キャンセル
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </section>

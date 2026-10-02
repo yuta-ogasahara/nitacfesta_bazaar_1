@@ -38,6 +38,7 @@ POST /t
 | `POST /api/vote` | 投票確定（冪等性キー付き） |
 | `GET /admin` | 管理画面（Basic 認証） |
 | `GET /api/admin/stats` | 管理画面用 JSON（Basic 認証） |
+| `POST /api/admin/voting` | 投票の締め切り / 再開（Basic 認証 + 同一オリジンのみ） |
 | `GET /api/admin/export?type=...` | CSV（`organizations` / `stores` / `suspicious` / `taps` / `votes`） |
 
 ### 設計上のポイント
@@ -169,6 +170,8 @@ https://vote.example.com/t?uid=04A1B2C3D4E5F6&ctr=00002A&cmac=0E0FFFB31F4C25E8
 - 管理画面の得票数・店舗別タップ数は 10 秒ごとに自動更新されます（画面が裏にある間は止まります）
 - 「不正が疑われるセッション」は集計が重いため、「調べる」ボタンを押したときだけ集計します。
   短時間の連続タップや極端なタップ数を表示しますが、まとめ買いで続けてタッチした来場者も含まれます
+- 管理画面の「投票を締め切る」で投票の受付を終了します。締め切り後はタッチしても投票権は付与されず、投票もできません。
+  誤って押した場合は「受付を再開する」で戻せます。締め切ったら団体別得票と全投票の CSV を保存してください
 - 既存の Supabase プロジェクトを更新するときは `supabase/migrations/` の SQL を番号順に実行してください
 - 集計の確定時は CSV エクスポートで保存してください
 
