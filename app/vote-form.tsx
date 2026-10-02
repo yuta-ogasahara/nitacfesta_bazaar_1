@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 
 interface Org {
@@ -27,6 +27,15 @@ export default function VoteForm({ organizations, balance }: { organizations: Or
 
   const total = Object.values(counts).reduce((a, b) => a + b, 0);
   const remaining = balance - total;
+
+  // 別のタブで投票して残高が減った場合など、選択中の票数が残高を超えたらリセットする
+  useEffect(() => {
+    if (total > balance && !sending) {
+      setCounts({});
+      setConfirming(false);
+      keyRef.current = null;
+    }
+  }, [total, balance, sending]);
 
   function change(id: number, delta: number) {
     setCounts((prev) => {

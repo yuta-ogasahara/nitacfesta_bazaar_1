@@ -3,6 +3,7 @@ import { currentSessionId } from "@/lib/current-session";
 import { getSessionView, listActiveOrganizations } from "@/lib/queries";
 import VoteForm from "./vote-form";
 import TapBanner from "./tap-banner";
+import TabGuard from "./tab-guard";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -43,6 +44,7 @@ export default async function Home({
     <main>
       <h1>フードバザー投票</h1>
       <TapBanner tap={tap} />
+      <TabGuard />
 
       <section className="card balance">
         <div className="label">あなたの投票権</div>
