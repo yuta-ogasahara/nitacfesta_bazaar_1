@@ -1,4 +1,5 @@
 import Link from "next/link";
+import FestaLogo from "../festa-logo";
 
 export const dynamic = "force-dynamic";
 
@@ -37,6 +38,7 @@ export default async function TapErrorPage({
 
   return (
     <main>
+      <FestaLogo />
       <h1>{msg.title}</h1>
       <div className={`banner ${reason === "retry" ? "warn" : "err"}`}>{msg.body}</div>
       {retryHref && (

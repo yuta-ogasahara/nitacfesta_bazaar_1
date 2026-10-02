@@ -1,20 +1,20 @@
 :root {
-  --bg: #fbf7f6;
+  --bg: #fbec9d; /* 高専祭ロゴの背景色 */
   --card: #ffffff;
   --text: #222;
   --muted: #666;
   --accent: #9f3b42;
   --accent-dark: #7e2e34;
-  --tint: #f5eceb;
-  --tint-strong: #f3e2e3;
-  --tint-border: #e3c6c8;
+  --tint: #fdf5cc;
+  --tint-strong: #fff8dc;
+  --tint-border: #e8d27c;
   --ok: #1a8f3c;
   --ok-bg: #e7f7ec;
   --warn: #b45309;
   --warn-bg: #fff4e0;
   --err: #c62828;
   --err-bg: #fdecea;
-  --border: #e9dedd;
+  --border: #eedb8e;
 }
 * { box-sizing: border-box; }
 a { color: var(--accent); }
@@ -167,3 +167,6 @@ h2 { font-size: 1.1rem; margin: 24px 0 8px; }
 .voting.closed .voting-state { color: var(--accent); }
 .voting-note { margin: 12px 0 0; font-size: 0.9rem; }
 .voting-note a { margin: 0 2px; }
+/* 高専祭ロゴ */
+.festa-logo { display: flex; justify-content: center; margin: 4px 0 8px; }
+.festa-logo img { width: 100%; max-width: 528px; height: auto; }

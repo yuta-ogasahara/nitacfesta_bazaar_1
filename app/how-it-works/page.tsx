@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import CmacDemo from "./cmac-demo";
+import FestaLogo from "../festa-logo";
 
 export const metadata: Metadata = {
   title: "投票システムのしくみ | フードバザー投票",
@@ -10,6 +11,7 @@ export const metadata: Metadata = {
 export default function HowItWorks() {
   return (
     <main className="article">
+      <FestaLogo />
       <p className="eyebrow">技術解説</p>
       <h1>この投票システムのしくみ</h1>
       <p className="lead">

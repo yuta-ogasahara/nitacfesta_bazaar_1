@@ -67,7 +67,7 @@ export function renderClaimPage(params: SunParams): string {
 <meta name="robots" content="noindex,nofollow">
 <title>投票権を受け取っています…</title>
 <style>
-body{margin:0;background:#fbf7f6;color:#222;font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP",sans-serif}
+body{margin:0;background:#fbec9d;color:#222;font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP",sans-serif}
 main{max-width:560px;margin:0 auto;padding:48px 16px;text-align:center}
 p{font-size:1.15rem;font-weight:700}
 button{width:100%;padding:14px;border:none;border-radius:12px;background:#9f3b42;color:#fff;font-size:1.1rem;font-weight:700}

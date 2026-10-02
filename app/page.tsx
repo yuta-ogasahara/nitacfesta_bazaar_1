@@ -4,6 +4,7 @@ import { getSessionView, getVotingStatus, listActiveOrganizations } from "@/lib/
 import VoteForm from "./vote-form";
 import TapBanner from "./tap-banner";
 import TabGuard from "./tab-guard";
+import FestaLogo from "./festa-logo";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -43,6 +44,7 @@ export default async function Home({
 
   return (
     <main>
+      <FestaLogo />
       <h1>フードバザー投票</h1>
       <TapBanner tap={tap} />
       <TabGuard />
