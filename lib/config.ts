@@ -14,4 +14,7 @@ function intEnv(name: string, fallback: number): number {
 }
 
 export const suspiciousTapThreshold = () => intEnv("SUSPICIOUS_TAP_THRESHOLD", 10);
-export const suspiciousMinIntervalSec = () => intEnv("SUSPICIOUS_MIN_INTERVAL_SEC", 20);
+/** 「短い時間」の長さ（秒） */
+export const suspiciousBurstWindowSec = () => Math.max(1, intEnv("SUSPICIOUS_BURST_WINDOW_SEC", 300));
+/** 「短い時間」の中でこの回数以上タップしたら要注意 */
+export const suspiciousBurstCount = () => Math.max(2, intEnv("SUSPICIOUS_BURST_COUNT", 6));

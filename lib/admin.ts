@@ -1,33 +1,65 @@
 import "server-only";
 import { db } from "./db";
-import { suspiciousMinIntervalSec, suspiciousTapThreshold } from "./config";
+import { suspiciousBurstCount, suspiciousBurstWindowSec, suspiciousTapThreshold } from "./config";
 
-export interface AdminStats {
+export interface AdminSummary {
   generated_at: string;
   summary: { sessions: number; taps: number; votes: number; unused_balance: number };
   organizations: { id: number; name: string; is_active: boolean; votes: number }[];
   stores: { uid: string; name: string | null; taps: number; sessions: number; last_tap_at: string }[];
-  suspicious: {
+}
+
+export interface SuspiciousResult {
+  generated_at: string;
+  items: {
     session: string;
     taps: number;
+    max_burst: number;
     balance: number;
     distinct_uids: number;
-    min_gap_sec: number | null;
     created_at: string;
     last_seen_at: string;
   }[];
-  thresholds: { taps: number; minIntervalSec: number };
+  thresholds: { taps: number; burstWindowSec: number; burstCount: number };
 }
 
-export async function getAdminStats(): Promise<AdminStats> {
-  const taps = suspiciousTapThreshold();
-  const minIntervalSec = suspiciousMinIntervalSec();
-  const { data, error } = await db().rpc("admin_stats", {
-    p_tap_threshold: taps,
-    p_min_interval_sec: minIntervalSec,
+// 複数の管理画面が同時に開いていても DB に負荷をかけないよう、短時間だけ結果を使い回す
+const SUMMARY_CACHE_MS = 5000;
+let summaryCache: { at: number; value: Promise<AdminSummary> } | null = null;
+
+/**
+ * 軽い集計（合計・団体別得票・店舗別タップ数）。管理画面が定期的に呼ぶ。
+ * fresh: true なら使い回さずに必ず DB から取る（CSV で結果を確定させるとき用）
+ */
+export function getAdminSummary(opts: { fresh?: boolean } = {}): Promise<AdminSummary> {
+  const now = Date.now();
+  if (!opts.fresh && summaryCache && now - summaryCache.at < SUMMARY_CACHE_MS) return summaryCache.value;
+  const value = (async () => {
+    const { data, error } = await db().rpc("admin_summary");
+    if (error) throw error;
+    return data as AdminSummary;
+  })();
+  summaryCache = { at: now, value };
+  value.catch(() => {
+    if (summaryCache?.value === value) summaryCache = null; // 失敗した結果は使い回さない
+  });
+  return value;
+}
+
+/** 不正の疑いがあるセッション。重いので管理画面でボタンを押したときだけ呼ぶ */
+export async function getSuspicious(): Promise<SuspiciousResult> {
+  const thresholds = {
+    taps: suspiciousTapThreshold(),
+    burstWindowSec: suspiciousBurstWindowSec(),
+    burstCount: suspiciousBurstCount(),
+  };
+  const { data, error } = await db().rpc("admin_suspicious", {
+    p_tap_threshold: thresholds.taps,
+    p_burst_window_sec: thresholds.burstWindowSec,
+    p_burst_count: thresholds.burstCount,
   });
   if (error) throw error;
-  return { ...(data as Omit<AdminStats, "thresholds">), thresholds: { taps, minIntervalSec } };
+  return { ...(data as Omit<SuspiciousResult, "thresholds">), thresholds };
 }
 
 /** PostgREST の 1000 行制限を超えて全件取得する */

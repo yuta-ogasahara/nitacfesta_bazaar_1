@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import type { AdminStats } from "@/lib/admin";
+import type { AdminSummary, SuspiciousResult } from "@/lib/admin";
 
-const POLL_MS = 3000;
+// DB の負荷を抑えるため 10 秒間隔。タブが裏にある間は更新しない
+const POLL_MS = 10000;
 
 function fmt(ts: string | null | undefined) {
   if (!ts) return "";
@@ -11,17 +12,21 @@ function fmt(ts: string | null | undefined) {
 }
 
 export default function Dashboard() {
-  const [stats, setStats] = useState<AdminStats | null>(null);
+  const [stats, setStats] = useState<AdminSummary | null>(null);
   const [error, setError] = useState(false);
 
   useEffect(() => {
     let alive = true;
-    let timer: ReturnType<typeof setTimeout>;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let inFlight = false; // 通信中に再度呼ばれて更新ループが二重にならないように
     async function load() {
+      clearTimeout(timer);
+      if (inFlight || document.visibilityState === "hidden") return; // 非表示中は止め、表示に戻ったら再開
+      inFlight = true;
       try {
         const res = await fetch("/api/admin/stats", { cache: "no-store" });
         if (!res.ok) throw new Error(String(res.status));
-        const data = (await res.json()) as AdminStats;
+        const data = (await res.json()) as AdminSummary;
         if (alive) {
           setStats(data);
           setError(false);
@@ -29,13 +34,19 @@ export default function Dashboard() {
       } catch {
         if (alive) setError(true);
       } finally {
+        inFlight = false;
         if (alive) timer = setTimeout(load, POLL_MS);
       }
     }
+    const onVisible = () => {
+      if (document.visibilityState === "visible") load();
+    };
+    document.addEventListener("visibilitychange", onVisible);
     load();
     return () => {
       alive = false;
       clearTimeout(timer);
+      document.removeEventListener("visibilitychange", onVisible);
     };
   }, []);
 
@@ -103,33 +114,74 @@ export default function Dashboard() {
         </section>
       </div>
 
-      <section className="card">
-        <h2 style={{ marginTop: 0 }}>不正が疑われるセッション</h2>
-        <p style={{ fontSize: "0.85rem", color: "var(--muted)", marginTop: 0 }}>
-          条件：タップ数 {stats.thresholds.taps} 回以上、またはタップ間隔 {stats.thresholds.minIntervalSec} 秒未満がある
-        </p>
+      <SuspiciousPanel />
+    </>
+  );
+}
+
+/** 不正の疑いがあるセッション。集計が重いので、ボタンを押したときだけ取得する */
+function SuspiciousPanel() {
+  const [result, setResult] = useState<SuspiciousResult | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState(false);
+
+  async function check() {
+    setLoading(true);
+    setError(false);
+    try {
+      const res = await fetch("/api/admin/suspicious", { cache: "no-store" });
+      if (!res.ok) throw new Error(String(res.status));
+      setResult((await res.json()) as SuspiciousResult);
+    } catch {
+      setError(true);
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  const t = result?.thresholds;
+  const windowMin = t ? Math.round(t.burstWindowSec / 60) : 5;
+
+  return (
+    <section className="card">
+      <h2 style={{ marginTop: 0 }}>不正が疑われるセッション</h2>
+      <p style={{ fontSize: "0.85rem", color: "var(--muted)", marginTop: 0 }}>
+        {t
+          ? `条件：${windowMin}分以内に${t.burstCount}回以上タップ、または合計${t.taps}回以上タップ`
+          : "集計が重いため自動更新しません。必要なときにボタンを押してください。"}
+        <br />
+        まとめ買いで続けてタッチした来場者も含まれます。表示されたセッションが不正だとは限りません。
+      </p>
+      <p>
+        <button className="btn" type="button" style={{ width: "auto", padding: "8px 16px", fontSize: "0.95rem" }} disabled={loading} onClick={check}>
+          {loading ? "集計中…" : result ? "もう一度調べる" : "調べる"}
+        </button>
+        {result && <span style={{ marginLeft: 12, fontSize: "0.85rem", color: "var(--muted)" }}>{fmt(result.generated_at)} 時点</span>}
+        {error && <span style={{ marginLeft: 12, color: "var(--err)" }}>取得に失敗しました</span>}
+      </p>
+      {result && (
         <div style={{ overflowX: "auto" }}>
           <table>
             <thead>
-              <tr><th>セッション</th><th className="num">タップ</th><th className="num">残高</th><th className="num">店舗数</th><th className="num">最短間隔(秒)</th><th>作成</th><th>最終操作</th></tr>
+              <tr><th>セッション</th><th className="num">{windowMin}分内の最大</th><th className="num">合計タップ</th><th className="num">残高</th><th className="num">店舗数</th><th>作成</th><th>最終操作</th></tr>
             </thead>
             <tbody>
-              {stats.suspicious.map((s) => (
+              {result.items.map((s) => (
                 <tr key={s.session}>
                   <td><code>{s.session}</code></td>
+                  <td className="num">{s.max_burst}</td>
                   <td className="num">{s.taps}</td>
                   <td className="num">{s.balance}</td>
                   <td className="num">{s.distinct_uids}</td>
-                  <td className="num">{s.min_gap_sec ?? "-"}</td>
                   <td>{fmt(s.created_at)}</td>
                   <td>{fmt(s.last_seen_at)}</td>
                 </tr>
               ))}
-              {stats.suspicious.length === 0 && <tr><td colSpan={7}>該当なし</td></tr>}
+              {result.items.length === 0 && <tr><td colSpan={7}>該当なし</td></tr>}
             </tbody>
           </table>
         </div>
-      </section>
-    </>
+      )}
+    </section>
   );
 }

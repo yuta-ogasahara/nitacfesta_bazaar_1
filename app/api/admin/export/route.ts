@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { fetchAll, getAdminStats } from "@/lib/admin";
+import { fetchAll, getAdminSummary, getSuspicious } from "@/lib/admin";
 import { toCsv } from "@/lib/csv";
 
 // /api/admin/* は proxy.ts の Basic 認証で保護されている
@@ -9,25 +9,26 @@ export const dynamic = "force-dynamic";
 async function build(type: string): Promise<{ header: string[]; rows: unknown[][] } | null> {
   switch (type) {
     case "organizations": {
-      const s = await getAdminStats();
+      const s = await getAdminSummary({ fresh: true });
       return {
         header: ["団体ID", "団体名", "得票数", "有効"],
         rows: s.organizations.map((o) => [o.id, o.name, o.votes, o.is_active ? "1" : "0"]),
       };
     }
     case "stores": {
-      const s = await getAdminStats();
+      const s = await getAdminSummary({ fresh: true });
       return {
         header: ["UID", "店舗名", "タップ数", "セッション数", "最終タップ"],
         rows: s.stores.map((x) => [x.uid, x.name ?? "", x.taps, x.sessions, x.last_tap_at]),
       };
     }
     case "suspicious": {
-      const s = await getAdminStats();
+      const s = await getSuspicious();
+      const label = `${Math.round(s.thresholds.burstWindowSec / 60)}分内の最大タップ数`;
       return {
-        header: ["セッション(先頭12桁)", "タップ数", "残高", "店舗数", "最短間隔(秒)", "作成", "最終操作"],
-        rows: s.suspicious.map((x) => [
-          x.session, x.taps, x.balance, x.distinct_uids, x.min_gap_sec, x.created_at, x.last_seen_at,
+        header: ["セッション(先頭12桁)", "合計タップ数", label, "残高", "店舗数", "作成", "最終操作"],
+        rows: s.items.map((x) => [
+          x.session, x.taps, x.max_burst, x.balance, x.distinct_uids, x.created_at, x.last_seen_at,
         ]),
       };
     }

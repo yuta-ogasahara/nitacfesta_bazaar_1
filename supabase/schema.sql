@@ -200,12 +200,12 @@ begin
 end;
 $$;
 
+drop function if exists public.admin_stats(integer, integer);
+
 -- ---------------------------------------------------------------------
--- 管理画面用の集計（1 回の RPC で全部返す）
---   p_tap_threshold    : この回数以上タップしたセッションを要注意とする
---   p_min_interval_sec : タップ間隔がこの秒数未満のものがあれば要注意とする
+-- 軽い集計: 合計・団体別得票・店舗別タップ数（管理画面が定期的に呼ぶ）
 -- ---------------------------------------------------------------------
-create or replace function public.admin_stats(p_tap_threshold integer, p_min_interval_sec integer)
+create or replace function public.admin_summary()
 returns jsonb
 language sql
 stable
@@ -227,51 +227,83 @@ as $$
       from taps t
       left join stores st on st.uid = t.uid
      group by t.uid, st.name
-  ),
-  tap_intervals as (
-    select t.session_id,
-           extract(epoch from t.created_at - lag(t.created_at) over (
-             partition by t.session_id order by t.created_at)) as gap
-      from taps t
-  ),
-  session_stats as (
-    select s.id, s.balance, s.total_earned, s.created_at, s.last_seen_at,
-           (select count(distinct t.uid) from taps t where t.session_id = s.id)::integer as distinct_uids,
-           (select min(gap) from tap_intervals i where i.session_id = s.id) as min_gap
-      from sessions s
-  ),
-  suspicious as (
-    select * from session_stats
-     where total_earned >= p_tap_threshold
-        or (min_gap is not null and min_gap < p_min_interval_sec)
-     order by total_earned desc
-     limit 200
   )
   select jsonb_build_object(
     'generated_at', now(),
     'summary', jsonb_build_object(
-      'sessions',      (select count(*) from sessions),
-      'taps',          (select count(*) from taps),
-      'votes',         (select coalesce(sum(count), 0) from votes),
-      'unused_balance',(select coalesce(sum(balance), 0) from sessions)
+      'sessions',       (select count(*) from sessions),
+      'taps',           (select count(*) from taps),
+      'votes',          (select coalesce(sum(count), 0) from votes),
+      'unused_balance', (select coalesce(sum(balance), 0) from sessions)
     ),
     'organizations', coalesce((select jsonb_agg(to_jsonb(x) order by x.votes desc, x.id) from org_totals x), '[]'::jsonb),
-    'stores',        coalesce((select jsonb_agg(to_jsonb(x) order by x.taps desc) from store_taps x), '[]'::jsonb),
-    'suspicious',    coalesce((select jsonb_agg(jsonb_build_object(
-                        'session', left(x.id, 12),
-                        'taps', x.total_earned,
-                        'balance', x.balance,
-                        'distinct_uids', x.distinct_uids,
-                        'min_gap_sec', round(x.min_gap::numeric, 1),
-                        'created_at', x.created_at,
-                        'last_seen_at', x.last_seen_at)) from suspicious x), '[]'::jsonb)
+    'stores',        coalesce((select jsonb_agg(to_jsonb(x) order by x.taps desc) from store_taps x), '[]'::jsonb)
   );
 $$;
+
+-- ---------------------------------------------------------------------
+-- 不正の疑いがあるセッション（重いので、管理画面でボタンを押したときだけ呼ぶ）
+--   p_tap_threshold    : 合計タップ数がこの回数以上
+--   p_burst_window_sec : 「短い時間」の長さ（秒）
+--   p_burst_count      : その時間内のタップ数がこの回数以上
+-- ---------------------------------------------------------------------
+create or replace function public.admin_suspicious(
+  p_tap_threshold integer, p_burst_window_sec integer, p_burst_count integer)
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+declare
+  v_window interval := make_interval(secs => p_burst_window_sec);
+  v_result jsonb;
+begin
+  with
+  windows as (
+    -- 各タップから v_window 以内に、同じセッションが何回タップしたか
+    select t1.session_id, t1.created_at,
+           (select count(*) from taps t2
+             where t2.session_id = t1.session_id
+               and t2.created_at >= t1.created_at
+               and t2.created_at <  t1.created_at + v_window)::integer as cnt
+      from taps t1
+  ),
+  bursts as (
+    select session_id, max(cnt) as max_burst from windows group by session_id
+  ),
+  flagged as (
+    select s.id, s.balance, s.total_earned, s.created_at, s.last_seen_at, b.max_burst,
+           (select count(distinct t.uid) from taps t where t.session_id = s.id)::integer as distinct_uids
+      from sessions s
+      join bursts b on b.session_id = s.id
+     where s.total_earned >= p_tap_threshold or b.max_burst >= p_burst_count
+     order by b.max_burst desc, s.total_earned desc
+     limit 200
+  )
+  select jsonb_build_object(
+    'generated_at', now(),
+    'items', coalesce(jsonb_agg(jsonb_build_object(
+      'session', left(f.id, 12),
+      'taps', f.total_earned,
+      'max_burst', f.max_burst,
+      'balance', f.balance,
+      'distinct_uids', f.distinct_uids,
+      'created_at', f.created_at,
+      'last_seen_at', f.last_seen_at) order by f.max_burst desc, f.total_earned desc), '[]'::jsonb))
+    into v_result
+    from flagged f;
+  return v_result;
+end;
+$$;
+
+revoke all on function public.admin_summary()                            from public, anon, authenticated;
+revoke all on function public.admin_suspicious(integer, integer, integer) from public, anon, authenticated;
+grant execute on function public.admin_summary()                            to service_role;
+grant execute on function public.admin_suspicious(integer, integer, integer) to service_role;
 
 -- 関数は service_role からのみ実行可能にする
 revoke all on function public.redeem_tap(text, text, integer)   from public, anon, authenticated;
 revoke all on function public.cast_votes(text, text, jsonb)     from public, anon, authenticated;
-revoke all on function public.admin_stats(integer, integer)     from public, anon, authenticated;
 grant execute on function public.redeem_tap(text, text, integer) to service_role;
 grant execute on function public.cast_votes(text, text, jsonb)   to service_role;
-grant execute on function public.admin_stats(integer, integer)   to service_role;
