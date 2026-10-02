@@ -29,7 +29,7 @@ export default async function Home({
     console.error("[home] load failed", e);
     return (
       <main>
-        <h1>フードバザー投票</h1>
+        <h1>明石高専祭バザー王投票</h1>
         <div className="banner warn">
           通信エラーで読み込めませんでした。投票権は失われていません。少し待ってから再読み込みしてください。
         </div>
@@ -45,7 +45,7 @@ export default async function Home({
   return (
     <main className="home">
       <FestaLogo />
-      <h1>フードバザー投票</h1>
+      <h1>明石高専祭バザー王投票</h1>
       {/* 投票を送ったときだけ作り直す（残高の再読み込みでは作り直さず、一度消したメッセージを再び出さない） */}
       <TapBanner key={`${tap ?? ""}-${voted ?? ""}-${n ?? ""}`} tap={tap} voted={voted} />
       <TabGuard />

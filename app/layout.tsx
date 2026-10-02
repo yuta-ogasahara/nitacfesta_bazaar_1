@@ -2,8 +2,8 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "フードバザー投票",
-  description: "学園祭フードバザーの投票ページ",
+  title: "明石高専祭バザー王投票",
+  description: "明石高専祭のバザー王を決める投票ページ",
   robots: { index: false, follow: false },
 };
 

@@ -4,7 +4,7 @@ import CmacDemo from "./cmac-demo";
 import FestaLogo from "../festa-logo";
 
 export const metadata: Metadata = {
-  title: "投票システムのしくみ | フードバザー投票",
+  title: "投票システムのしくみ | 明石高専祭バザー王投票",
   description: "NFCタグと暗号で「1回の購入＝1票」を守るしくみの技術解説",
 };
 
