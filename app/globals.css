@@ -170,3 +170,20 @@ h2 { font-size: 1.1rem; margin: 24px 0 8px; }
 /* 高専祭ロゴ */
 .festa-logo { display: flex; justify-content: center; margin: 4px 0 8px; }
 .festa-logo img { width: 100%; max-width: 528px; height: auto; }
+/* 投票画面のブロック: 臙脂色の背景に白・黄色の文字（いずれもコントラスト比 4.5 以上） */
+.home .card {
+  --on-accent: #ffffff;                       /* 6.6:1 */
+  --on-accent-sub: rgba(255, 255, 255, 0.82); /* 5.0:1 */
+  background: var(--accent);
+  border-color: var(--accent-dark);
+  color: var(--on-accent);
+}
+.home .card h2 { color: var(--on-accent); }
+.home .balance .label { color: var(--on-accent-sub); }
+.home .balance .num { color: var(--bg); }     /* ロゴの黄色 5.5:1 */
+.home .balance .unit { color: var(--on-accent); }
+.home .org { border-bottom-color: rgba(255, 255, 255, 0.22); }
+.home .org .desc { color: var(--on-accent-sub); }
+.home .stepper button { background: #fff; border-color: #fff; color: var(--accent); }
+.home .stepper button:disabled { background: rgba(255, 255, 255, 0.18); border-color: transparent; color: rgba(255, 255, 255, 0.45); }
+.home .stepper .count { color: var(--on-accent); }

@@ -43,7 +43,7 @@ export default async function Home({
   const orgName = new Map(orgs.map((o) => [o.id, o.name]));
 
   return (
-    <main>
+    <main className="home">
       <FestaLogo />
       <h1>フードバザー投票</h1>
       <TapBanner tap={tap} />
