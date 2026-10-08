@@ -89,12 +89,12 @@ export default async function Home({
       )}
 
       <section className="notice">
-        <p style={{ margin: 0 }}>
-          <strong>ご注意：</strong>
-          投票権はこのブラウザのCookieに紐づいて保存されます。
-          <strong>Cookieの削除、プライベートブラウズ、別のブラウザ・端末での閲覧では投票権を引き継げず、復旧もできません。</strong>
-          タグにタッチしたときに開くブラウザのまま投票してください。有効期限は3日間です。
-        </p>
+        <div style={{ fontWeight: "bold", marginBottom: "8px" }}>⚠️ ご注意</div>
+        <ul style={{ margin: 0, paddingLeft: "1.5rem", lineHeight: "1.6" }}>
+          <li>投票権はこのブラウザのCookieに保存されます（有効期限は3日間です）。</li>
+          <li><strong>Cookieの削除、プライベートブラウズの使用、別のブラウザ・端末への変更</strong>を行うと、投票権が消滅し<strong>復旧できません</strong>。</li>
+          <li>必ず、<strong>タグにタッチしたときに開いたブラウザのまま</strong>投票してください。</li>
+        </ul>
       </section>
 
       <p className="center small" style={{ marginTop: 24 }}>
