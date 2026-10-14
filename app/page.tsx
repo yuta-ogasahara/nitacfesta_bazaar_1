@@ -66,8 +66,8 @@ export default async function Home({
           </div>
         ) : balance === 0 ? (
           <div className="empty">
-            <p className="big">食品を購入してタグにタッチしてください</p>
-            <p>購入1回につき1票もらえます。<br />好きなだけ貯めてから、まとめて投票できます。</p>
+            <p className="big">食品を購入して<br />タグにタッチしてください</p>
+            <p>購入1回につき1票もらえます。<br />あとからまとめて投票できます。</p>
           </div>
         ) : (
           <VoteForm organizations={orgs} balance={balance} />
