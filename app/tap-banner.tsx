@@ -23,6 +23,6 @@ export default function TapBanner({ tap, voted }: { tap?: string; voted?: string
     return <div className="banner ok">{votedCount}票を投票しました。ありがとうございました！</div>;
   if (tap === "ok") return <div className="banner ok">投票権を1個獲得しました！</div>;
   if (tap === "already")
-    return <div className="banner ok">このタップの投票権は受け取り済みです。</div>;
+    return <div className="banner ok">この投票権は受け取り済みです。</div>;
   return null;
 }

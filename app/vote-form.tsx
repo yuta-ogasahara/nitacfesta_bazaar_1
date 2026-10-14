@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 
 interface Org {
@@ -9,7 +9,7 @@ interface Org {
   description: string | null;
 }
 
-type Message = { kind: "ok" | "warn" | "err"; text: string } | null;
+type Message = { kind: "ok" | "warn" | "err"; text: ReactNode } | null;
 
 function newKey(): string {
   if (typeof crypto !== "undefined" && "randomUUID" in crypto) return crypto.randomUUID();
@@ -89,13 +89,13 @@ export default function VoteForm({ organizations, balance }: { organizations: Or
       } else if (body.status === "invalid") {
         keyRef.current = null;
         setConfirming(false);
-        setMessage({ kind: "err", text: "投票内容が正しくありません。画面を更新してやり直してください。" });
+        setMessage({ kind: "err", text: <>投票内容が正しくありません。画面を更新して<wbr />やり直してください。</> });
         router.refresh();
       } else {
-        setMessage({ kind: "warn", text: "通信エラーが発生しました。もう一度「投票する」を押してください（二重に投票されることはありません）。" });
+        setMessage({ kind: "warn", text: "通信エラーが発生しました。もう一度投票してください。二重投票にはなりません。" });
       }
     } catch {
-      setMessage({ kind: "warn", text: "通信エラーが発生しました。電波の良い場所でもう一度「投票する」を押してください（二重に投票されることはありません）。" });
+      setMessage({ kind: "warn", text: "通信エラーが発生しました。電波の良い場所で、もう一度投票してください。二重投票にはなりません。" });
     } finally {
       setSending(false);
     }
@@ -155,7 +155,7 @@ export default function VoteForm({ organizations, balance }: { organizations: Or
                 ))}
             </ul>
             <div className="banner err" style={{ marginBottom: 0 }}>
-              確定後は取り消し・変更ができません。
+              確定後は取り消せません。
             </div>
             {message?.kind === "warn" && <div className="banner warn" style={{ marginTop: 12 }}>{message.text}</div>}
             <div className="actions">
