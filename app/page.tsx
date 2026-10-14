@@ -4,6 +4,7 @@ import VoteForm from "./vote-form";
 import TapBanner from "./tap-banner";
 import TabGuard from "./tab-guard";
 import FestaLogo from "./festa-logo";
+import HowTo from "./how-to";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -45,6 +46,7 @@ export default async function Home({
     <main className="home">
       <FestaLogo />
       <h1>明石高専祭バザー王投票</h1>
+      <HowTo />
       {/* 投票を送ったときだけ作り直す（残高の再読み込みでは作り直さず、一度消したメッセージを再び出さない） */}
       <TapBanner key={`${tap ?? ""}-${voted ?? ""}-${n ?? ""}`} tap={tap} voted={voted} />
       <TabGuard />
