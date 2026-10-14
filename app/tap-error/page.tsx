@@ -7,15 +7,15 @@ export const dynamic = "force-dynamic";
 const MESSAGES: Record<string, { title: string; body: ReactNode }> = {
   used: {
     title: "このURLは使用済みです",
-    body: <>この投票権は受け取り済みです。履歴やブックマークからは<wbr />受け取れません。食品を購入したら、もう一度タグにタッチしてください。</>,
+    body: "この投票権は受け取り済みです。食品を購入したら、またタグにタッチしてください。",
   },
   invalid: {
     title: "無効なURLです",
-    body: <>タグの読み取りに失敗したか、URLが正しくありません。もう一度タグに<wbr />スマホをタッチしてください。</>,
+    body: "タグの読み取りに失敗したか、URLが正しくありません。再度タッチしてください。",
   },
   cookie: {
-    title: "Cookieが無効になっています",
-    body: <>投票権の保存にCookieを使います。ブラウザの設定で<wbr />Cookieを有効にしてから、もう一度タグにタッチしてください。</>,
+    title: "Cookieが無効です",
+    body: "投票権はCookieに保存します。設定でCookieを有効にしてから、再度タグにタッチしてください。",
   },
   closed: {
     title: "投票は締め切りました",
@@ -23,7 +23,7 @@ const MESSAGES: Record<string, { title: string; body: ReactNode }> = {
   },
   retry: {
     title: "通信エラーが発生しました",
-    body: "投票権はまだ消費されていません。電波の良い場所で、もう一度試してください。",
+    body: "投票権は減っていません。電波の良い場所で、もう一度試してください。",
   },
 };
 

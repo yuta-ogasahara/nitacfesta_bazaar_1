@@ -67,7 +67,7 @@ export default function TabGuard() {
       <div className="modal stale">
         <h2 style={{ marginTop: 0 }}>このタブは古くなりました</h2>
         <p>
-          別のタブで投票ページが開かれました。投票権はどのタブでも共通なので、このタブは閉じて大丈夫です。
+          新しいタブが開かれました。投票権はどのタブでも共通なので、このタブは閉じて大丈夫です。
         </p>
         <div className="actions">
           <button className="btn" type="button" onClick={continueHere}>

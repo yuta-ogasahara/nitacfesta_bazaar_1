@@ -89,7 +89,7 @@ export default function VoteForm({ organizations, balance }: { organizations: Or
       } else if (body.status === "invalid") {
         keyRef.current = null;
         setConfirming(false);
-        setMessage({ kind: "err", text: <>投票内容が正しくありません。画面を更新して<wbr />やり直してください。</> });
+        setMessage({ kind: "err", text: "投票内容に誤りがあります。画面を更新しました。" });
         router.refresh();
       } else {
         setMessage({ kind: "warn", text: "通信エラーが発生しました。もう一度投票してください。二重投票にはなりません。" });

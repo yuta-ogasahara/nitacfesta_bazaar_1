@@ -30,7 +30,7 @@ export default async function Home({
       <main>
         <h1>明石高専祭バザー王投票</h1>
         <div className="banner warn">
-          通信エラーで読み込めませんでした。投票権は失われていません。少し待ってから<wbr />再読み込みしてください。
+          読み込みに失敗しました。投票権は失われていません。少し待って、再読み込みしてください。
         </div>
         <a className="btn" href="/">再読み込み</a>
       </main>
@@ -67,7 +67,7 @@ export default async function Home({
         ) : balance === 0 ? (
           <div className="empty">
             <p className="big">食品を購入して<wbr />タグにタッチしてください</p>
-            <p>購入1回で投票権が1個もらえます。<br />好きなだけ貯めてから、まとめて投票できます。</p>
+            <p>購入1回につき1票もらえます。<br />好きなだけ貯めてから、まとめて投票できます。</p>
           </div>
         ) : (
           <VoteForm organizations={orgs} balance={balance} />
@@ -91,7 +91,7 @@ export default async function Home({
         <div style={{ fontWeight: "bold", marginBottom: "8px" }}>⚠️ ご注意</div>
         <ul style={{ margin: 0, paddingLeft: "1.5rem", lineHeight: "1.6" }}>
           <li>投票権はこのブラウザの<wbr />Cookieに保存されます（有効期限は3日間です）。</li>
-          <li><strong>Cookieの削除、プライベートブラウズの使用、別のブラウザ・端末への変更</strong>を行うと、投票権が消滅し<strong>復旧できません</strong>。</li>
+          <li><strong>Cookieの削除、プライベートブラウズの使用、別のブラウザや端末への変更</strong>で、投票権が消滅し<strong>復旧できません</strong>。</li>
           <li>必ず、<strong>タグにタッチしたときに<wbr />開いたブラウザのまま</strong><wbr />投票してください。</li>
         </ul>
       </section>
