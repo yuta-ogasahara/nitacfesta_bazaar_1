@@ -88,11 +88,15 @@ export default async function Home({
       )}
 
       <section className="notice">
-        <div style={{ fontWeight: "bold", marginBottom: "8px" }}>⚠️ ご注意</div>
+        <div style={{ fontWeight: "bold", marginBottom: "8px" }}>⚠️ ご注意（必ずお読みください）</div>
         <ul style={{ margin: 0, paddingLeft: "1.5rem", lineHeight: "1.6" }}>
-          <li>投票権はこのブラウザの<wbr />Cookieに保存されます（有効期限は3日間です）。</li>
-          <li><strong>Cookieの削除、プライベートブラウズの使用、別のブラウザや端末への変更</strong>で、投票権が消滅し<strong>復旧できません</strong>。</li>
-          <li>必ず、<strong>タグにタッチしたときに<wbr />開いたブラウザのまま</strong><wbr />投票してください。</li>
+          <li>
+            <span className="nowrap">iPhoneの方は「Safari」、</span>
+            <span className="nowrap">Androidの方は「Chrome」を</span><wbr />ご利用ください。
+          </li>
+          <li>シークレットモード（プライベートブラウズ）は<wbr />使用しないでください。</li>
+          <li>途中で別のブラウザや<wbr />スマホに変えると、集めた票がすべて消えてしまい<wbr />復旧できません。</li>
+          <li>必ず、最初にタッチした時と<wbr />同じブラウザのまま<wbr />投票を完了させてください。</li>
         </ul>
       </section>
     </main>
