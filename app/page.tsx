@@ -66,8 +66,8 @@ export default async function Home({
           </div>
         ) : balance === 0 ? (
           <div className="empty">
-            <p className="big">食品を購入して<wbr />タグにタッチしてください</p>
-            <p>購入1回につき1票もらえます。<br />好きなだけ貯めてから、まとめて投票できます。</p>
+            <p className="big">食品を購入してタグにタッチしてください</p>
+            <p className="lines"><span>購入1回につき1票もらえます。</span><span>好きなだけ貯めてから、まとめて投票できます。</span></p>
           </div>
         ) : (
           <VoteForm organizations={orgs} balance={balance} />
@@ -90,13 +90,10 @@ export default async function Home({
       <section className="notice">
         <div style={{ fontWeight: "bold", marginBottom: "8px" }}>⚠️ ご注意（必ずお読みください）</div>
         <ul style={{ margin: 0, paddingLeft: "1.5rem", lineHeight: "1.6" }}>
-          <li>
-            <span className="nowrap">iPhoneの方は「Safari」、</span>
-            <span className="nowrap">Androidの方は「Chrome」を</span><wbr />ご利用ください。
-          </li>
-          <li>シークレットモード（プライベートブラウズ）は<wbr />使用しないでください。</li>
-          <li>途中で別のブラウザや<wbr />スマホに変えると、集めた票がすべて消えてしまい<wbr />復旧できません。</li>
-          <li>必ず、最初にタッチした時と<wbr />同じブラウザのまま<wbr />投票を完了させてください。</li>
+          <li>iPhoneの方は「Safari」、Androidの方は「Chrome」をご利用ください。</li>
+          <li>シークレットモード（プライベートブラウズ）は使用しないでください。</li>
+          <li>途中で別のブラウザやスマホに変えると、集めた票がすべて消えてしまい復旧できません。</li>
+          <li>必ず、最初にタッチした時と同じブラウザのまま投票を完了させてください。</li>
         </ul>
       </section>
     </main>

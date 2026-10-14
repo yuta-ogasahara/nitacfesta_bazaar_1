@@ -27,14 +27,15 @@ body {
   font-size: 16px;
   line-height: 1.6;
   -webkit-text-size-adjust: 100%;
-  /* 日本語を文字の途中で改行しない。改行は「、」「。」と <wbr> の位置でだけ行う（収まらないときだけ途中で折る） */
-  word-break: keep-all;
-  overflow-wrap: break-word;
+  /* 「。」「、」や小さい「っ」、長音「ー」などを行頭に置かない（禁則処理を厳しくする） */
+  line-break: strict;
+  /* 最後の行に「す。」や 1 文字だけが残らないようにする */
+  text-wrap: pretty;
 }
-/* 団体名など、こちらで改行位置を指定できない文章はふつうに折り返す */
-.org .info, .history, .admin { word-break: normal; }
-/* かぎかっこの前後など、keep-all でも改行されてしまう位置で折らせない */
-.nowrap { white-space: nowrap; }
+/* 短い文章は各行の長さをそろえて折り返し、最後の行が極端に短くならないようにする */
+h1, h2, p, li, .banner { text-wrap: balance; }
+/* 1 文ずつ改行する段落（<br /> だと 2 文目に balance が効かないため、文ごとにブロックにする） */
+.lines > span { display: block; text-wrap: balance; }
 main { max-width: 560px; margin: 0 auto; padding: 16px 16px 120px; }
 h1 { font-size: 1.35rem; margin: 8px 0 16px; text-align: center; }
 h2 { font-size: 1.1rem; margin: 24px 0 8px; }
