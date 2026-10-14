@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { currentSessionId } from "@/lib/current-session";
 import { getSessionView, getVotingStatus, listActiveOrganizations } from "@/lib/queries";
 import VoteForm from "./vote-form";
@@ -96,10 +95,6 @@ export default async function Home({
           <li>必ず、<strong>タグにタッチしたときに開いたブラウザのまま</strong>投票してください。</li>
         </ul>
       </section>
-
-      <p className="center small" style={{ marginTop: 24 }}>
-        <Link href="/how-it-works">このシステムのしくみ（技術解説）→</Link>
-      </p>
     </main>
   );
 }
