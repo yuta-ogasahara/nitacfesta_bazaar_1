@@ -29,13 +29,7 @@ body {
   -webkit-text-size-adjust: 100%;
   /* 「。」「、」や小さい「っ」、長音「ー」などを行頭に置かない（禁則処理を厳しくする） */
   line-break: strict;
-  /* 最後の行に「す。」や 1 文字だけが残らないようにする */
-  text-wrap: pretty;
 }
-/* 短い文章は各行の長さをそろえて折り返し、最後の行が極端に短くならないようにする */
-h1, h2, p, li, .banner { text-wrap: balance; }
-/* 1 文ずつ改行する段落（<br /> だと 2 文目に balance が効かないため、文ごとにブロックにする） */
-.lines > span { display: block; text-wrap: balance; }
 main { max-width: 560px; margin: 0 auto; padding: 16px 16px 120px; }
 h1 { font-size: 1.35rem; margin: 8px 0 16px; text-align: center; }
 h2 { font-size: 1.1rem; margin: 24px 0 8px; }
