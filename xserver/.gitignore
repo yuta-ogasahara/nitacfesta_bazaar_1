@@ -1,0 +1,6 @@
+# 秘密の値と、実行時にできるファイル
+bazaar-app/config.php
+bazaar-app/config.local.php
+bazaar-app/cache/
+bazaar-app/logs/
+dist/

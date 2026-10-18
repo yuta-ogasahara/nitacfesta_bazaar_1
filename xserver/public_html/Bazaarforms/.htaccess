@@ -1,0 +1,21 @@
+DirectoryIndex index.php
+Options -Indexes
+
+<IfModule mod_headers.c>
+  Header set X-Robots-Tag "noindex, nofollow"
+</IfModule>
+
+RewriteEngine On
+
+# PHP を CGI で動かすサーバーでも、管理画面の Basic 認証のヘッダーを PHP に渡す
+RewriteCond %{HTTP:Authorization} .
+RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+
+# 共通の読み込み用ファイルは直接開かせない
+RewriteRule ^_init\.php$ - [F,L]
+
+# URL → PHP ファイル（NFC タグに書き込む URL は /Bazaarforms/t?uid=...&ctr=...&cmac=...）
+RewriteRule ^t$ t.php [L]
+RewriteRule ^tap-error$ tap-error.php [L]
+RewriteRule ^api/(vote|state)$ api/$1.php [L]
+RewriteRule ^api/admin/(stats|suspicious|voting|export)$ api/admin/$1.php [L]
