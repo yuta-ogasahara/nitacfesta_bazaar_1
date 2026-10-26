@@ -282,31 +282,77 @@
 
     var body = el("tbody");
     susResult.items.forEach(function (s) {
+      var open = susOpen[s.session] === true;
       body.appendChild(el("tr", {}, [
         el("td", {}, [el("code", {}, [s.session])]),
         el("td", { class: "num" }, [s.max_burst]),
         el("td", { class: "num" }, [s.taps]),
         el("td", { class: "num" }, [s.balance]),
-        el("td", { class: "num" }, [s.distinct_uids]),
-        el("td", {}, [fmt(s.created_at)]),
-        el("td", {}, [fmt(s.last_seen_at)]),
+        el("td", {}, [chips(s.tap_stores, "#e7f0fd", "#0f3f80", "タップなし")]),
+        el("td", {}, [chips(s.votes_by_org, "#fde8ef", "#8a1538", "まだ投票していない")]),
+        el("td", {}, [
+          el("button", {
+            class: "btn secondary",
+            type: "button",
+            style: "width:auto;padding:4px 10px;font-size:0.8rem;white-space:nowrap",
+            onclick: function () { susOpen[s.session] = !open; renderSuspicious(); },
+          }, [open ? "閉じる" : "タップの履歴"]),
+        ]),
       ]));
+      if (open) body.appendChild(el("tr", {}, [el("td", { colspan: 7, style: "background:var(--card-alt, #f7f7f7)" }, [tapLog(s)])]));
     });
     if (susResult.items.length === 0) body.appendChild(el("tr", {}, [el("td", { colspan: 7 }, ["該当なし"])]));
     suspiciousEl.appendChild(el("div", { style: "overflow-x:auto" }, [
       el("table", {}, [
         el("thead", {}, [el("tr", {}, [
           el("th", {}, ["セッション"]),
-          el("th", { class: "num" }, [windowMin + "分内の最大"]),
-          el("th", { class: "num" }, ["合計タップ"]),
-          el("th", { class: "num" }, ["残高"]),
-          el("th", { class: "num" }, ["店舗数"]),
-          el("th", {}, ["作成"]),
-          el("th", {}, ["最終操作"]),
+          el("th", { class: "num", style: "white-space:nowrap" }, [windowMin + "分内の最大"]),
+          el("th", { class: "num", style: "white-space:nowrap" }, ["合計タップ"]),
+          el("th", { class: "num", style: "white-space:nowrap" }, ["残高"]),
+          el("th", {}, ["どこでタップしたか"]),
+          el("th", {}, ["どこに投票したか"]),
+          el("th", {}),
         ])]),
         body,
       ]),
     ]));
+  }
+
+  var susOpen = {}; // 履歴を開いているセッション
+
+  /** 「店舗名 ×回数」を、回数の多い順に色付きの札で並べる */
+  function chips(list, bg, fg, emptyText) {
+    if (!list || list.length === 0) return el("span", { style: "color:var(--muted);font-size:0.85rem" }, [emptyText]);
+    return el("div", { style: "display:flex;flex-wrap:wrap;gap:4px" }, list.map(function (p) {
+      return el("span", { style: "background:" + bg + ";color:" + fg + ";border-radius:999px;padding:2px 9px;font-size:0.85rem;white-space:nowrap" }, [
+        p.name + " ", el("b", {}, ["×" + p.count]),
+      ]);
+    }));
+  }
+
+  /** タップの履歴（時刻・店舗・前のタップからの間隔）。短い間隔は赤く目立たせる */
+  function tapLog(s) {
+    var log = s.tap_log || [];
+    if (log.length === 0) return el("span", {}, ["タップの記録はありません"]);
+    var rows = log.map(function (t, i) {
+      var gap = i === 0 ? null : (new Date(t.at) - new Date(log[i - 1].at)) / 1000;
+      var fast = gap !== null && gap < 30;
+      return el("tr", {}, [
+        el("td", { class: "num" }, [i + 1]),
+        el("td", { style: "white-space:nowrap" }, [fmt(t.at)]),
+        el("td", {}, [t.store]),
+        el("td", { class: "num", style: fast ? "color:var(--err);font-weight:700" : "color:var(--muted)" }, [
+          gap === null ? "—" : gap < 60 ? Math.round(gap) + "秒後" : Math.round(gap / 60) + "分後",
+        ]),
+      ]);
+    });
+    return el("div", {}, [
+      el("div", { style: "font-size:0.85rem;margin-bottom:4px" }, ["タップの履歴（" + log.length + "回）。前のタップから30秒未満は赤字"]),
+      el("table", { style: "font-size:0.85rem;width:auto;min-width:50%" }, [
+        el("thead", {}, [el("tr", {}, [el("th", { class: "num" }, ["#"]), el("th", {}, ["日時"]), el("th", {}, ["店舗"]), el("th", { class: "num" }, ["間隔"])])]),
+        el("tbody", {}, rows),
+      ]),
+    ]);
   }
 
   load();

@@ -71,16 +71,67 @@ function get_suspicious(): array
     if (!is_array($data)) {
         throw new SupabaseError('admin_suspicious: unexpected response');
     }
+    $data['items'] = add_session_details($data['items'] ?? []);
     return $data + ['thresholds' => $thresholds];
 }
 
+/**
+ * 要注意セッションごとに「どの店舗で何回タップしたか」「どの団体に何票入れたか」とタップの履歴を付ける。
+ * セッションは先頭 12 桁しか分からないので、前方一致で引く
+ */
+function add_session_details(array $items): array
+{
+    if ($items === []) {
+        return $items;
+    }
+    $storeNames = array_column(sb_select('stores', ['select' => 'uid,name']), 'name', 'uid');
+    $orgNames = array_column(sb_select('organizations', ['select' => 'id,name']), 'name', 'id');
+
+    $taps = [];
+    $votes = [];
+    foreach (array_chunk(array_column($items, 'session'), 20) as $chunk) {
+        $filter = '(' . implode(',', array_map(
+            static fn (string $p): string => 'session_id.like.' . preg_replace('/[^0-9a-f]/', '', $p) . '*', $chunk)) . ')';
+        foreach (fetch_all('taps', 'uid,session_id,created_at', 'created_at.asc,uid.asc,ctr.asc', ['or' => $filter]) as $r) {
+            $taps[substr($r['session_id'], 0, 12)][] = $r;
+        }
+        foreach (fetch_all('votes', 'organization_id,count,session_id', 'id.asc', ['or' => $filter]) as $r) {
+            $votes[substr($r['session_id'], 0, 12)][] = $r;
+        }
+    }
+
+    foreach ($items as &$item) {
+        $byStore = [];
+        $log = [];
+        foreach ($taps[$item['session']] ?? [] as $t) {
+            $name = $storeNames[$t['uid']] ?? '（未登録 ' . $t['uid'] . '）';
+            $byStore[$name] = ($byStore[$name] ?? 0) + 1;
+            $log[] = ['at' => $t['created_at'], 'store' => $name];
+        }
+        $byOrg = [];
+        foreach ($votes[$item['session']] ?? [] as $v) {
+            $name = $orgNames[$v['organization_id']] ?? '（団体ID ' . $v['organization_id'] . '）';
+            $byOrg[$name] = ($byOrg[$name] ?? 0) + (int) $v['count'];
+        }
+        arsort($byStore);
+        arsort($byOrg);
+        $pairs = static fn (array $m): array => array_map(
+            static fn ($name, int $count): array => ['name' => (string) $name, 'count' => $count], array_keys($m), $m);
+        $item['tap_stores'] = $pairs($byStore);
+        $item['votes_by_org'] = $pairs($byOrg);
+        $item['tap_log'] = $log;
+    }
+    unset($item);
+    return $items;
+}
+
 /** PostgREST の 1000 行制限を超えて全件取得する。$orderBy は同順位が出ない列の組にすること */
-function fetch_all(string $table, string $columns, string $orderBy): array
+function fetch_all(string $table, string $columns, string $orderBy, array $filters = []): array
 {
     $page = 1000;
     $out = [];
     for ($offset = 0; ; $offset += $page) {
-        $rows = sb_select($table, ['select' => $columns, 'order' => $orderBy, 'limit' => $page, 'offset' => $offset]);
+        $rows = sb_select($table, ['select' => $columns, 'order' => $orderBy, 'limit' => $page, 'offset' => $offset] + $filters);
         array_push($out, ...$rows);
         if (count($rows) < $page) {
             return $out;

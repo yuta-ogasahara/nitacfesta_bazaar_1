@@ -25,10 +25,13 @@ function build_export(string $type): ?array
         case 'suspicious':
             $s = get_suspicious();
             $label = round($s['thresholds']['burstWindowSec'] / 60) . '分内の最大タップ数';
+            $join = static fn (array $list): string => implode(' / ', array_map(
+                static fn (array $p): string => $p['name'] . ' ×' . $p['count'], $list));
             return [
-                ['セッション(先頭12桁)', '合計タップ数', $label, '残高', '店舗数', '作成', '最終操作'],
+                ['セッション(先頭12桁)', '合計タップ数', $label, '残高', '店舗数', 'タップした店舗', '投票先', '作成', '最終操作'],
                 array_map(static fn (array $x): array => [
-                    $x['session'], $x['taps'], $x['max_burst'], $x['balance'], $x['distinct_uids'], $x['created_at'], $x['last_seen_at'],
+                    $x['session'], $x['taps'], $x['max_burst'], $x['balance'], $x['distinct_uids'],
+                    $join($x['tap_stores']), $join($x['votes_by_org']), $x['created_at'], $x['last_seen_at'],
                 ], $s['items']),
             ];
         case 'taps':
