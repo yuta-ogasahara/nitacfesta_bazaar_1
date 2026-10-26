@@ -257,16 +257,21 @@
 
   function renderSuspicious() {
     var t = susResult && susResult.thresholds;
-    var windowMin = t ? Math.round(t.burstWindowSec / 60) : 5;
     suspiciousEl.textContent = "";
     suspiciousEl.appendChild(el("h2", { style: "margin-top:0" }, ["不正が疑われるセッション"]));
-    suspiciousEl.appendChild(el("p", { style: "font-size:0.85rem;color:var(--muted);margin-top:0" }, [
-      t
-        ? "条件：" + windowMin + "分以内に" + t.burstCount + "回以上タップ、または合計" + t.taps + "回以上タップ"
-        : "集計が重いため自動更新しません。必要なときにボタンを押してください。",
-      el("br"),
-      "まとめ買いで続けてタッチした来場者も含まれます。表示されたセッションが不正だとは限りません。",
-    ]));
+    suspiciousEl.appendChild(el("div", { style: "font-size:0.85rem;color:var(--muted);margin-top:0" }, t
+      ? [
+          el("div", {}, ["条件（「高」から順に表示）"]),
+          el("ul", { style: "margin:4px 0;padding-left:1.4em" }, [
+            el("li", {}, [levelBadge("high"), " 同じ店舗のタグに" + Math.round(t.sameStoreWindowSec / 60 * 10) / 10 + "分以内で" + t.sameStoreBurst + "回以上"]),
+            el("li", {}, [levelBadge("high"), " " + t.selfVoteMinTaps + "回以上タッチし、その" + t.selfVotePercent + "%以上が1店舗で、票の" + t.selfVotePercent + "%以上をその店舗に投票"]),
+            el("li", {}, [levelBadge("mid"), " 同じ店舗のタグに合計" + t.sameStoreTotal + "回以上"]),
+            el("li", {}, [levelBadge("mid"), " 別の店舗へ" + t.minMoveSec + "秒未満で続けてタッチ"]),
+            el("li", {}, [levelBadge("info"), " 合計" + t.totalTaps + "回以上タッチ"]),
+          ]),
+          el("div", {}, ["表示されたセッションが不正だとは限りません。理由とタップの履歴を見て判断してください。"]),
+        ]
+      : ["集計が重いため自動更新しません。必要なときにボタンを押してください。"]));
     suspiciousEl.appendChild(el("p", {}, [
       el("button", {
         class: "btn",
@@ -284,8 +289,10 @@
     susResult.items.forEach(function (s) {
       var open = susOpen[s.session] === true;
       body.appendChild(el("tr", {}, [
-        el("td", {}, [el("code", {}, [s.session])]),
-        el("td", { class: "num" }, [s.max_burst]),
+        el("td", { style: "white-space:nowrap" }, [levelBadge(s.level), el("br"), el("code", { style: "font-size:0.75rem" }, [s.session])]),
+        el("td", { style: "font-size:0.85rem;min-width:18em" }, [el("ul", { style: "margin:0;padding-left:1.1em" }, s.reasons.map(function (r) {
+          return el("li", { style: r.level === "high" ? "font-weight:700" : null }, [r.text]);
+        }))]),
         el("td", { class: "num" }, [s.taps]),
         el("td", { class: "num" }, [s.balance]),
         el("td", {}, [chips(s.tap_stores, "#e7f0fd", "#0f3f80", "タップなし")]),
@@ -305,8 +312,8 @@
     suspiciousEl.appendChild(el("div", { style: "overflow-x:auto" }, [
       el("table", {}, [
         el("thead", {}, [el("tr", {}, [
-          el("th", {}, ["セッション"]),
-          el("th", { class: "num", style: "white-space:nowrap" }, [windowMin + "分内の最大"]),
+          el("th", {}, ["段階"]),
+          el("th", {}, ["理由"]),
           el("th", { class: "num", style: "white-space:nowrap" }, ["合計タップ"]),
           el("th", { class: "num", style: "white-space:nowrap" }, ["残高"]),
           el("th", {}, ["どこでタップしたか"]),
@@ -319,6 +326,18 @@
   }
 
   var susOpen = {}; // 履歴を開いているセッション
+
+  var LEVELS = {
+    high: ["高", "#c62828", "#fff"],
+    mid: ["中", "#ef8a00", "#fff"],
+    info: ["参考", "#e0e0e0", "#333"],
+  };
+
+  /** 要注意の段階（高・中・参考）の札 */
+  function levelBadge(level) {
+    var l = LEVELS[level] || LEVELS.info;
+    return el("span", { style: "display:inline-block;background:" + l[1] + ";color:" + l[2] + ";border-radius:6px;padding:1px 8px;font-size:0.8rem;font-weight:700" }, [l[0]]);
+  }
 
   /** 「店舗名 ×回数」を、回数の多い順に色付きの札で並べる */
   function chips(list, bg, fg, emptyText) {
@@ -336,7 +355,7 @@
     if (log.length === 0) return el("span", {}, ["タップの記録はありません"]);
     var rows = log.map(function (t, i) {
       var gap = i === 0 ? null : (new Date(t.at) - new Date(log[i - 1].at)) / 1000;
-      var fast = gap !== null && gap < 30;
+      var fast = gap !== null && gap < 60; // 1 回の買い物で 1 回なので、1 分未満の連続は目立たせる
       return el("tr", {}, [
         el("td", { class: "num" }, [i + 1]),
         el("td", { style: "white-space:nowrap" }, [fmt(t.at)]),
@@ -347,7 +366,7 @@
       ]);
     });
     return el("div", {}, [
-      el("div", { style: "font-size:0.85rem;margin-bottom:4px" }, ["タップの履歴（" + log.length + "回）。前のタップから30秒未満は赤字"]),
+      el("div", { style: "font-size:0.85rem;margin-bottom:4px" }, ["タップの履歴（" + log.length + "回）。前のタップから1分未満は赤字"]),
       el("table", { style: "font-size:0.85rem;width:auto;min-width:50%" }, [
         el("thead", {}, [el("tr", {}, [el("th", { class: "num" }, ["#"]), el("th", {}, ["日時"]), el("th", {}, ["店舗"]), el("th", { class: "num" }, ["間隔"])])]),
         el("tbody", {}, rows),

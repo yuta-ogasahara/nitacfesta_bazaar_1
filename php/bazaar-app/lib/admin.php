@@ -53,76 +53,189 @@ function int_config(string $name, int $fallback): int
     return is_numeric($v) && (int) $v >= 0 ? (int) $v : $fallback;
 }
 
-/** 不正の疑いがあるセッション。重いので管理画面でボタンを押したときだけ呼ぶ */
-function get_suspicious(): array
+/**
+ * 要注意の判定に使う数字。config.php で変えられる（書いていなければこの既定値）。
+ * 前提: 1 回の買い物でタッチは 1 回、タグは店の人が見ている、スタッフも買えば投票してよい
+ */
+function suspicious_thresholds(): array
 {
-    $thresholds = [
-        'taps' => int_config('suspicious_tap_threshold', 10),
-        // 「短い時間」の長さ（秒）
-        'burstWindowSec' => max(1, int_config('suspicious_burst_window_sec', 300)),
-        // 「短い時間」の中でこの回数以上タップしたら要注意
-        'burstCount' => max(2, int_config('suspicious_burst_count', 6)),
+    return [
+        // 同じ店舗のタグに、この秒数の中で sameStoreBurst 回以上 → 高
+        'sameStoreWindowSec' => max(1, int_config('suspicious_same_store_window_sec', 300)),
+        'sameStoreBurst' => max(2, int_config('suspicious_same_store_burst', 4)),
+        // 同じ店舗のタグに、1 日でこの回数以上 → 中
+        'sameStoreTotal' => max(2, int_config('suspicious_same_store_total', 5)),
+        // 別の店舗のタグへ、この秒数未満で続けてタッチ → 中（買い物をしていたら間に合わない）
+        'minMoveSec' => int_config('suspicious_min_move_sec', 20),
+        // selfVoteMinTaps 回以上タッチし、その selfVotePercent% 以上が 1 店舗で、
+        // 票の selfVotePercent% 以上をその店舗の団体に入れた → 高（自分の店への投票）
+        'selfVoteMinTaps' => max(1, int_config('suspicious_self_vote_min_taps', 5)),
+        'selfVotePercent' => min(100, max(1, int_config('suspicious_self_vote_percent', 70))),
+        // 1 日の合計がこの回数以上 → 参考
+        'totalTaps' => max(1, int_config('suspicious_total_taps', 25)),
     ];
-    $data = sb_rpc('admin_suspicious', [
-        'p_tap_threshold' => $thresholds['taps'],
-        'p_burst_window_sec' => $thresholds['burstWindowSec'],
-        'p_burst_count' => $thresholds['burstCount'],
-    ]);
-    if (!is_array($data)) {
-        throw new SupabaseError('admin_suspicious: unexpected response');
-    }
-    $data['items'] = add_session_details($data['items'] ?? []);
-    return $data + ['thresholds' => $thresholds];
 }
 
+const SUSPICIOUS_LEVELS = ['high' => 3, 'mid' => 2, 'info' => 1];
+
 /**
- * 要注意セッションごとに「どの店舗で何回タップしたか」「どの団体に何票入れたか」とタップの履歴を付ける。
- * セッションは先頭 12 桁しか分からないので、前方一致で引く
+ * 不正が疑われるセッション。全タップを読んで PHP で判定する。重いので管理画面でボタンを押したときだけ呼ぶ。
+ * 各セッションに段階（high / mid / info）・理由・店舗別タップ数・団体別投票数・タップの履歴を付ける
  */
-function add_session_details(array $items): array
+function get_suspicious(): array
 {
-    if ($items === []) {
-        return $items;
-    }
+    $th = suspicious_thresholds();
     $storeNames = array_column(sb_select('stores', ['select' => 'uid,name']), 'name', 'uid');
     $orgNames = array_column(sb_select('organizations', ['select' => 'id,name']), 'name', 'id');
+    $storeName = static fn (string $uid): string => $storeNames[$uid] ?? '（未登録 ' . $uid . '）';
 
-    $taps = [];
-    $votes = [];
-    foreach (array_chunk(array_column($items, 'session'), 20) as $chunk) {
-        $filter = '(' . implode(',', array_map(
-            static fn (string $p): string => 'session_id.like.' . preg_replace('/[^0-9a-f]/', '', $p) . '*', $chunk)) . ')';
-        foreach (fetch_all('taps', 'uid,session_id,created_at', 'created_at.asc,uid.asc,ctr.asc', ['or' => $filter]) as $r) {
-            $taps[substr($r['session_id'], 0, 12)][] = $r;
-        }
-        foreach (fetch_all('votes', 'organization_id,count,session_id', 'id.asc', ['or' => $filter]) as $r) {
-            $votes[substr($r['session_id'], 0, 12)][] = $r;
+    $tapsBySession = [];
+    foreach (fetch_all('taps', 'uid,session_id,created_at', 'created_at.asc,uid.asc,ctr.asc') as $r) {
+        $tapsBySession[$r['session_id']][] = ['uid' => $r['uid'], 'at' => $r['created_at'], 'ts' => timestamp($r['created_at'])];
+    }
+
+    // タップだけで決まる条件を先に調べ、自分の店への投票の判定に票が要るセッションも拾っておく
+    $found = [];
+    foreach ($tapsBySession as $sessionId => $taps) {
+        $reasons = tap_reasons($taps, $th, $storeName);
+        // UID が数字だけだと配列のキーが整数になり先頭の 0 が消えるので、"u" を付けてキーにする
+        $counts = array_count_values(array_map(static fn (array $t): string => 'u' . $t['uid'], $taps));
+        arsort($counts);
+        $topKey = (string) array_key_first($counts);
+        $topUid = substr($topKey, 1);
+        $topShare = $counts[$topKey] * 100 / count($taps);
+        $selfCandidate = count($taps) >= $th['selfVoteMinTaps'] && $topShare >= $th['selfVotePercent'];
+        if ($reasons !== [] || $selfCandidate) {
+            $found[$sessionId] = ['reasons' => $reasons, 'topUid' => $topUid, 'topShare' => $topShare, 'self' => $selfCandidate];
         }
     }
 
-    foreach ($items as &$item) {
-        $byStore = [];
-        $log = [];
-        foreach ($taps[$item['session']] ?? [] as $t) {
-            $name = $storeNames[$t['uid']] ?? '（未登録 ' . $t['uid'] . '）';
-            $byStore[$name] = ($byStore[$name] ?? 0) + 1;
-            $log[] = ['at' => $t['created_at'], 'store' => $name];
+    $votes = [];
+    $sessions = [];
+    foreach (array_chunk(array_map('strval', array_keys($found)), 50) as $chunk) {
+        $in = 'in.(' . implode(',', $chunk) . ')';
+        foreach (fetch_all('votes', 'organization_id,count,session_id', 'id.asc', ['session_id' => $in]) as $r) {
+            $votes[$r['session_id']][] = $r;
         }
+        foreach (fetch_all('sessions', 'id,balance,created_at,last_seen_at', 'id.asc', ['id' => $in]) as $r) {
+            $sessions[$r['id']] = $r;
+        }
+    }
+
+    $items = [];
+    foreach ($found as $sessionId => $f) {
         $byOrg = [];
-        foreach ($votes[$item['session']] ?? [] as $v) {
+        foreach ($votes[$sessionId] ?? [] as $v) {
             $name = $orgNames[$v['organization_id']] ?? '（団体ID ' . $v['organization_id'] . '）';
             $byOrg[$name] = ($byOrg[$name] ?? 0) + (int) $v['count'];
         }
+        $reasons = $f['reasons'];
+        if ($f['self']) {
+            $store = $storeName($f['topUid']);
+            $voteTotal = array_sum($byOrg);
+            $voteShare = $voteTotal > 0 ? ($byOrg[$store] ?? 0) * 100 / $voteTotal : 0;
+            if ($voteShare >= $th['selfVotePercent']) {
+                $reasons[] = ['level' => 'high', 'text' => sprintf(
+                    'タッチの%d%%が%sで、票の%d%%を%sに投票（自分の店への投票の可能性）',
+                    round($f['topShare']), $store, round($voteShare), $store)];
+            }
+        }
+        if ($reasons === []) {
+            continue;
+        }
+        $taps = $tapsBySession[$sessionId];
+        $byStore = [];
+        foreach ($taps as $t) {
+            $name = $storeName($t['uid']);
+            $byStore[$name] = ($byStore[$name] ?? 0) + 1;
+        }
         arsort($byStore);
         arsort($byOrg);
-        $pairs = static fn (array $m): array => array_map(
-            static fn ($name, int $count): array => ['name' => (string) $name, 'count' => $count], array_keys($m), $m);
-        $item['tap_stores'] = $pairs($byStore);
-        $item['votes_by_org'] = $pairs($byOrg);
-        $item['tap_log'] = $log;
+        usort($reasons, static fn (array $a, array $b): int => SUSPICIOUS_LEVELS[$b['level']] <=> SUSPICIOUS_LEVELS[$a['level']]);
+        $s = $sessions[$sessionId] ?? [];
+        $items[] = [
+            'session' => substr((string) $sessionId, 0, 12),
+            'level' => $reasons[0]['level'],
+            'reasons' => $reasons,
+            'taps' => count($taps),
+            'balance' => (int) ($s['balance'] ?? 0),
+            'distinct_uids' => count($byStore),
+            'created_at' => $s['created_at'] ?? null,
+            'last_seen_at' => $s['last_seen_at'] ?? null,
+            'tap_stores' => name_counts($byStore),
+            'votes_by_org' => name_counts($byOrg),
+            'tap_log' => array_map(static fn (array $t): array => ['at' => $t['at'], 'store' => $storeName($t['uid'])], $taps),
+        ];
     }
-    unset($item);
-    return $items;
+    usort($items, static fn (array $a, array $b): int =>
+        [SUSPICIOUS_LEVELS[$b['level']], $b['taps']] <=> [SUSPICIOUS_LEVELS[$a['level']], $a['taps']]);
+
+    return ['generated_at' => date('c'), 'items' => array_slice($items, 0, 200), 'thresholds' => $th];
+}
+
+/**
+ * タップの並び（時刻順）だけで分かる要注意の理由
+ * @return list<array{level: string, text: string}>
+ */
+function tap_reasons(array $taps, array $th, callable $storeName): array
+{
+    $reasons = [];
+    $windowMin = round($th['sameStoreWindowSec'] / 60, 1);
+
+    // 同じ店舗のタグへの連続タッチ
+    $byUid = [];
+    foreach ($taps as $t) {
+        $byUid['u' . $t['uid']][] = $t['ts']; // キーの "u" は上と同じ理由
+    }
+    foreach ($byUid as $key => $times) {
+        $uid = substr((string) $key, 1);
+        $best = 0;
+        for ($i = 0, $j = 0, $n = count($times); $j < $n; $j++) {
+            while ($times[$j] - $times[$i] >= $th['sameStoreWindowSec']) {
+                $i++;
+            }
+            $best = max($best, $j - $i + 1);
+        }
+        if ($best >= $th['sameStoreBurst']) {
+            $reasons[] = ['level' => 'high', 'text' => sprintf('%sのタグに%s分以内で%d回', $storeName($uid), $windowMin, $best)];
+        } elseif (count($times) >= $th['sameStoreTotal']) {
+            $reasons[] = ['level' => 'mid', 'text' => sprintf('%sのタグに合計%d回', $storeName($uid), count($times))];
+        }
+    }
+
+    // 別の店舗へ、買い物が間に合わない速さで続けてタッチ
+    $fast = 0;
+    $fastest = null;
+    for ($k = 1, $n = count($taps); $k < $n; $k++) {
+        $gap = $taps[$k]['ts'] - $taps[$k - 1]['ts'];
+        if ($taps[$k]['uid'] !== $taps[$k - 1]['uid'] && $gap < $th['minMoveSec']) {
+            $fast++;
+            if ($fastest === null || $gap < $fastest[0]) {
+                $fastest = [$gap, $storeName($taps[$k - 1]['uid']), $storeName($taps[$k]['uid'])];
+            }
+        }
+    }
+    if ($fast > 0) {
+        $reasons[] = ['level' => 'mid', 'text' => sprintf(
+            '別の店舗へ%d秒未満で続けてタッチ%d回（最短 %s→%s %d秒）', $th['minMoveSec'], $fast, $fastest[1], $fastest[2], (int) $fastest[0])];
+    }
+
+    if (count($taps) >= $th['totalTaps']) {
+        $reasons[] = ['level' => 'info', 'text' => sprintf('合計%d回タッチ', count($taps))];
+    }
+    return $reasons;
+}
+
+/** DB の日時（2026-11-01T10:00:00.123456+00:00）を秒（小数つき）にする */
+function timestamp(string $at): float
+{
+    return (float) (new DateTimeImmutable($at))->format('U.u');
+}
+
+/** [名前 => 回数]（arsort 済み）を、回数の多い順の [['name' => ..., 'count' => ...], ...] にする */
+function name_counts(array $m): array
+{
+    return array_map(static fn ($name, int $count): array => ['name' => (string) $name, 'count' => $count], array_keys($m), $m);
 }
 
 /** PostgREST の 1000 行制限を超えて全件取得する。$orderBy は同順位が出ない列の組にすること */
