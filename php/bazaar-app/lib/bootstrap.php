@@ -37,4 +37,5 @@ require_once __DIR__ . '/http.php';
 require_once __DIR__ . '/supabase.php';
 require_once __DIR__ . '/queries.php';
 require_once __DIR__ . '/admin.php';
+require_once __DIR__ . '/qr.php';
 require_once __DIR__ . '/view.php';

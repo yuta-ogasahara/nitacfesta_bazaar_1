@@ -10,13 +10,17 @@ declare(strict_types=1);
  * $redeem は uid+ctr の記録と残高加算を原子的に行う関数（本番は Supabase の redeem_tap）。
  *   fn(string $sessionId, string $uid, int $ctr): 'ok' | 'already_mine' | 'used' | 'closed'
  *
- * 戻り値: ['kind' => 'granted' | 'already_mine' | 'used' | 'closed' | 'invalid' | 'error', 'error' => ?Throwable]
+ * 戻り値: ['kind' => 'granted' | 'already_mine' | 'used' | 'closed' | 'invalid' | 'expired' | 'error', 'error' => ?Throwable]
+ *   expired は期限切れの QR コード（lib/qr.php）
  */
 function process_tap(array $query, string $sessionId, string $key, callable $redeem): array
 {
     $params = parse_sun_params($query['uid'] ?? null, $query['ctr'] ?? null, $query['cmac'] ?? null);
     if ($params === null || !verify_sun_mac($key, $params)) {
         return ['kind' => 'invalid'];
+    }
+    if (qr_expired($params)) {
+        return ['kind' => 'expired'];
     }
 
     try {

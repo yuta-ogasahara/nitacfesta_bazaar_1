@@ -43,6 +43,9 @@ if (request_method() === 'GET') {
     if ($params === null) {
         redirect_to('/tap-error?reason=invalid');
     }
+    if (qr_expired($params)) {
+        redirect_to('/tap-error?reason=expired');
+    }
     no_store();
     header('Content-Type: text/html; charset=utf-8');
     echo render_claim_page($params, url('/t'));
@@ -72,6 +75,8 @@ switch ($result['kind']) {
         redirect_to('/tap-error?reason=closed');
     case 'invalid':
         redirect_to('/tap-error?reason=invalid');
+    case 'expired':
+        redirect_to('/tap-error?reason=expired');
     default:
         log_error('tap', $result['error']);
         retryable($query);
