@@ -11,3 +11,13 @@ next-env.d.ts
 .vercel
 .env*
 !.env.example
+
+# 本番の設定（Supabase の鍵・SDM の鍵・管理画面のパスワード）。絶対に入れない
+config.php
+!php/bazaar-app/config.example.php
+nitacfesta.com.zip
+
+# タグ書き込みスクリプトのログ・出力
+tools/ntag/*.csv
+tools/ntag/*-output.txt
+__pycache__/

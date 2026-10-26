@@ -1,0 +1,2 @@
+# 万一 public_html の中に置かれても、設定ファイルやプログラムを Web から読ませない
+Require all denied
