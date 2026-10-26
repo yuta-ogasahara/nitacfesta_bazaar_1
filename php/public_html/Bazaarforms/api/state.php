@@ -11,8 +11,7 @@ allow_methods('GET');
 $sessionId = current_session_id();
 
 try {
-    $view = get_session_view($sessionId);
-    $voting = get_voting_status();
+    ['view' => $view, 'voting' => $voting] = load_home_data($sessionId, false);
 } catch (Throwable $e) {
     log_error('state', $e);
     send_json(['error' => 'failed'], 503);

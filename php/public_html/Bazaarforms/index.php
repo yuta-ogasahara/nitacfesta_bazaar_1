@@ -11,9 +11,7 @@ $voted = $str('voted');
 $err = $str('err');
 
 try {
-    $orgs = list_active_organizations();
-    $view = get_session_view($sessionId);
-    $voting = get_voting_status();
+    ['orgs' => $orgs, 'view' => $view, 'voting' => $voting] = load_home_data($sessionId, true);
 } catch (Throwable $e) {
     log_error('home', $e);
     page_head('明石高専祭バザー王投票');
