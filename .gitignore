@@ -21,3 +21,4 @@ nitacfesta.com.zip
 tools/ntag/*.csv
 tools/ntag/*-output.txt
 __pycache__/
+tools/ntag/sessions.txt
