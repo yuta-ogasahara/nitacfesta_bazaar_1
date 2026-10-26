@@ -1,0 +1,313 @@
+// 管理画面: 集計の自動更新・投票の締め切り / 再開・不正が疑われるセッション
+(function () {
+  "use strict";
+
+  var root = document.getElementById("admin");
+  if (!root) return;
+  var urls = root.dataset;
+
+  // DB の負荷を抑えるため 10 秒間隔。タブが裏にある間は更新しない
+  var POLL_MS = 10000;
+
+  function fmt(ts) {
+    if (!ts) return "";
+    return new Date(ts).toLocaleString("ja-JP", { hour12: false });
+  }
+
+  /** 要素を作る。children は文字列（テキストとして入る）か要素 */
+  function el(tag, attrs, children) {
+    var e = document.createElement(tag);
+    for (var k in attrs || {}) {
+      if (k === "style") e.style.cssText = attrs[k];
+      else if (k === "onclick") e.addEventListener("click", attrs[k]);
+      else if (attrs[k] !== null && attrs[k] !== undefined && attrs[k] !== false) e.setAttribute(k, attrs[k] === true ? "" : attrs[k]);
+    }
+    (children || []).forEach(function (c) {
+      if (c === null || c === undefined || c === false) return;
+      e.appendChild(typeof c === "string" || typeof c === "number" ? document.createTextNode(String(c)) : c);
+    });
+    return e;
+  }
+
+  function exportLink(type, label) {
+    return el("a", { href: urls.exportUrl + "?type=" + type }, [label]);
+  }
+
+  function getJson(url, init) {
+    return fetch(url, Object.assign({ cache: "no-store", credentials: "same-origin" }, init || {})).then(function (res) {
+      if (!res.ok) throw new Error(String(res.status));
+      return res.json();
+    });
+  }
+
+  // ---------------------------------------------------------------
+  // 画面の組み立て。自動更新で書き換わる部分と、操作中の状態を持つ部分（締め切りの確認・不正調査）を分ける
+  // ---------------------------------------------------------------
+  var dashboard = document.getElementById("dashboard");
+  var stats = null;
+  var loadError = false;
+
+  var updatedEl = el("p", { class: "center", style: "color:var(--muted);font-size:0.85rem" });
+  var votingEl = el("section", { class: "card voting" });
+  var kpisEl = el("section", { class: "card kpis" });
+  var linksEl = el("section", { class: "card links" }, [
+    el("strong", {}, ["CSVエクスポート："]),
+    exportLink("organizations", "団体別得票"),
+    exportLink("stores", "店舗別タップ"),
+    exportLink("suspicious", "要注意セッション"),
+    exportLink("taps", "全タップ"),
+    exportLink("votes", "全投票"),
+  ]);
+  var orgsBody = el("tbody");
+  var storesBody = el("tbody");
+  var gridEl = el("div", { class: "grid" }, [
+    el("section", { class: "card" }, [
+      el("h2", { style: "margin-top:0" }, ["団体別 得票数"]),
+      el("table", {}, [
+        el("thead", {}, [el("tr", {}, [el("th", {}, ["#"]), el("th", {}, ["団体"]), el("th", { class: "num" }, ["得票"]), el("th", { style: "width:35%" })])]),
+        orgsBody,
+      ]),
+    ]),
+    el("section", { class: "card" }, [
+      el("h2", { style: "margin-top:0" }, ["店舗（タグUID）別 タップ数"]),
+      el("table", {}, [
+        el("thead", {}, [el("tr", {}, [el("th", {}, ["店舗 / UID"]), el("th", { class: "num" }, ["タップ"]), el("th", { class: "num" }, ["人数"]), el("th", { style: "width:25%" })])]),
+        storesBody,
+      ]),
+    ]),
+  ]);
+  var suspiciousEl = el("section", { class: "card" });
+  var built = false;
+
+  function bar(ratio) {
+    return el("div", { class: "bar", style: "width:" + ratio * 100 + "%" });
+  }
+
+  function renderStats() {
+    if (!stats) {
+      dashboard.querySelector("#dashboard-loading").textContent = loadError ? "読み込みに失敗しました。再試行中…" : "読み込み中…";
+      return;
+    }
+    if (!built) {
+      dashboard.textContent = "";
+      [updatedEl, votingEl, kpisEl, linksEl, gridEl, suspiciousEl].forEach(function (e) { dashboard.appendChild(e); });
+      renderSuspicious();
+      built = true;
+    }
+
+    updatedEl.textContent = (loadError ? "⚠ 更新失敗（再試行中）・" : "") + "最終更新 " + fmt(stats.generated_at) + "（" + POLL_MS / 1000 + "秒ごとに自動更新）";
+    renderVoting();
+
+    var s = stats.summary;
+    kpisEl.textContent = "";
+    [[s.votes, "総投票数"], [s.taps, "総タップ数（付与済み投票権）"], [s.unused_balance, "未使用の投票権"], [s.sessions, "参加セッション数"]].forEach(function (kv) {
+      kpisEl.appendChild(el("div", { class: "kpi" }, [el("div", { class: "v" }, [kv[0]]), el("div", { class: "k" }, [kv[1]])]));
+    });
+
+    var maxVotes = Math.max.apply(null, [1].concat(stats.organizations.map(function (o) { return o.votes; })));
+    orgsBody.textContent = "";
+    stats.organizations.forEach(function (o, i) {
+      orgsBody.appendChild(el("tr", { style: o.is_active ? null : "opacity:0.5" }, [
+        el("td", {}, [i + 1]),
+        el("td", {}, [o.name + (o.is_active ? "" : "（無効）")]),
+        el("td", { class: "num" }, [o.votes]),
+        el("td", {}, [bar(o.votes / maxVotes)]),
+      ]));
+    });
+
+    var maxTaps = Math.max.apply(null, [1].concat(stats.stores.map(function (x) { return x.taps; })));
+    storesBody.textContent = "";
+    stats.stores.forEach(function (x) {
+      storesBody.appendChild(el("tr", {}, [
+        el("td", {}, [x.name === null || x.name === undefined ? "（未登録）" : x.name, el("br"), el("code", { style: "font-size:0.75rem" }, [x.uid])]),
+        el("td", { class: "num" }, [x.taps]),
+        el("td", { class: "num" }, [x.sessions]),
+        el("td", {}, [bar(x.taps / maxTaps)]),
+      ]));
+    });
+    if (stats.stores.length === 0) storesBody.appendChild(el("tr", {}, [el("td", { colspan: 4 }, ["まだタップはありません"])]));
+  }
+
+  // ---------------------------------------------------------------
+  // 自動更新
+  // ---------------------------------------------------------------
+  var timer;
+  var inFlight = false; // 通信中に再度呼ばれて更新ループが二重にならないように
+  function load() {
+    clearTimeout(timer);
+    if (inFlight || document.visibilityState === "hidden") return; // 非表示中は止め、表示に戻ったら再開
+    inFlight = true;
+    getJson(urls.statsUrl)
+      .then(function (data) {
+        stats = data;
+        loadError = false;
+      })
+      .catch(function () { loadError = true; })
+      .then(function () {
+        inFlight = false;
+        renderStats();
+        timer = setTimeout(load, POLL_MS);
+      });
+  }
+  document.addEventListener("visibilitychange", function () {
+    if (document.visibilityState === "visible") load();
+  });
+
+  // ---------------------------------------------------------------
+  // 投票の締め切り / 再開。誤操作を防ぐため確認画面を挟む
+  // ---------------------------------------------------------------
+  var votingConfirming = false;
+  var votingSending = false;
+  var votingError = false;
+
+  function setVoting(state) {
+    stats.voting = state;
+    renderVoting();
+  }
+
+  function applyVoting(next) {
+    votingSending = true;
+    votingError = false;
+    renderVoting();
+    getJson(urls.votingUrl, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ closed: next }),
+    })
+      .then(function (state) {
+        votingConfirming = false;
+        votingSending = false;
+        setVoting(state);
+      })
+      .catch(function () {
+        votingError = true;
+        votingSending = false;
+        renderVoting();
+      });
+  }
+
+  function renderVoting() {
+    var v = stats.voting;
+    var next = !v.closed; // 押したときに切り替わる先
+    votingEl.className = "card voting " + (v.closed ? "closed" : "open");
+    votingEl.textContent = "";
+
+    votingEl.appendChild(el("div", { class: "voting-row" }, [
+      el("div", {}, [
+        el("div", { class: "voting-label" }, ["投票の受付"]),
+        el("div", { class: "voting-state" }, [v.closed ? "締め切り済み（" + fmt(v.closed_at) + "）" : "受付中"]),
+      ]),
+      el("button", {
+        class: "btn" + (v.closed ? " secondary" : ""),
+        type: "button",
+        style: "width:auto;padding:10px 18px;font-size:0.95rem",
+        onclick: function () { votingConfirming = true; votingError = false; renderVoting(); },
+      }, [v.closed ? "受付を再開する" : "投票を締め切る"]),
+    ]));
+
+    if (v.closed) {
+      votingEl.appendChild(el("p", { class: "voting-note" }, [
+        "結果を確定するため、", exportLink("organizations", "団体別得票"), "と", exportLink("votes", "全投票"), "の CSV を保存してください。",
+      ]));
+    }
+
+    if (!votingConfirming) return;
+    var cancel = function () { if (!votingSending) { votingConfirming = false; renderVoting(); } };
+    var modal = el("div", { class: "modal stale" }, [
+      el("h2", { style: "margin-top:0" }, [next ? "投票を締め切りますか？" : "投票の受付を再開しますか？"]),
+      next
+        ? el("ul", {}, [
+            el("li", {}, ["来場者は投票できなくなります（処理中の投票は完了を待ってから締め切ります）"]),
+            el("li", {}, ["タグにタッチしても投票権はもらえず、「投票は締め切りました」と表示されます"]),
+            el("li", {}, ["誤って押した場合は「受付を再開する」で元に戻せます"]),
+          ])
+        : el("p", {}, ["来場者は再び、タッチで投票権をもらい、投票できるようになります。"]),
+      votingError ? el("div", { class: "banner err" }, ["切り替えに失敗しました。もう一度お試しください。"]) : null,
+      el("div", { class: "actions" }, [
+        el("button", { class: "btn", type: "button", disabled: votingSending, onclick: function () { applyVoting(next); } }, [
+          votingSending ? "切り替え中…" : next ? "締め切る" : "再開する",
+        ]),
+        el("button", { class: "btn secondary", type: "button", disabled: votingSending, onclick: cancel }, ["キャンセル"]),
+      ]),
+    ]);
+    var bg = el("div", { class: "modal-bg stale-bg", role: "dialog", "aria-modal": "true" }, [modal]);
+    bg.addEventListener("click", function (e) { if (e.target === bg) cancel(); });
+    votingEl.appendChild(bg);
+  }
+
+  // ---------------------------------------------------------------
+  // 不正が疑われるセッション。集計が重いので、ボタンを押したときだけ取得する
+  // ---------------------------------------------------------------
+  var susResult = null;
+  var susLoading = false;
+  var susError = false;
+
+  function checkSuspicious() {
+    susLoading = true;
+    susError = false;
+    renderSuspicious();
+    getJson(urls.suspiciousUrl)
+      .then(function (r) { susResult = r; })
+      .catch(function () { susError = true; })
+      .then(function () {
+        susLoading = false;
+        renderSuspicious();
+      });
+  }
+
+  function renderSuspicious() {
+    var t = susResult && susResult.thresholds;
+    var windowMin = t ? Math.round(t.burstWindowSec / 60) : 5;
+    suspiciousEl.textContent = "";
+    suspiciousEl.appendChild(el("h2", { style: "margin-top:0" }, ["不正が疑われるセッション"]));
+    suspiciousEl.appendChild(el("p", { style: "font-size:0.85rem;color:var(--muted);margin-top:0" }, [
+      t
+        ? "条件：" + windowMin + "分以内に" + t.burstCount + "回以上タップ、または合計" + t.taps + "回以上タップ"
+        : "集計が重いため自動更新しません。必要なときにボタンを押してください。",
+      el("br"),
+      "まとめ買いで続けてタッチした来場者も含まれます。表示されたセッションが不正だとは限りません。",
+    ]));
+    suspiciousEl.appendChild(el("p", {}, [
+      el("button", {
+        class: "btn",
+        type: "button",
+        style: "width:auto;padding:8px 16px;font-size:0.95rem",
+        disabled: susLoading,
+        onclick: checkSuspicious,
+      }, [susLoading ? "集計中…" : susResult ? "もう一度調べる" : "調べる"]),
+      susResult ? el("span", { style: "margin-left:12px;font-size:0.85rem;color:var(--muted)" }, [fmt(susResult.generated_at) + " 時点"]) : null,
+      susError ? el("span", { style: "margin-left:12px;color:var(--err)" }, ["取得に失敗しました"]) : null,
+    ]));
+    if (!susResult) return;
+
+    var body = el("tbody");
+    susResult.items.forEach(function (s) {
+      body.appendChild(el("tr", {}, [
+        el("td", {}, [el("code", {}, [s.session])]),
+        el("td", { class: "num" }, [s.max_burst]),
+        el("td", { class: "num" }, [s.taps]),
+        el("td", { class: "num" }, [s.balance]),
+        el("td", { class: "num" }, [s.distinct_uids]),
+        el("td", {}, [fmt(s.created_at)]),
+        el("td", {}, [fmt(s.last_seen_at)]),
+      ]));
+    });
+    if (susResult.items.length === 0) body.appendChild(el("tr", {}, [el("td", { colspan: 7 }, ["該当なし"])]));
+    suspiciousEl.appendChild(el("div", { style: "overflow-x:auto" }, [
+      el("table", {}, [
+        el("thead", {}, [el("tr", {}, [
+          el("th", {}, ["セッション"]),
+          el("th", { class: "num" }, [windowMin + "分内の最大"]),
+          el("th", { class: "num" }, ["合計タップ"]),
+          el("th", { class: "num" }, ["残高"]),
+          el("th", { class: "num" }, ["店舗数"]),
+          el("th", {}, ["作成"]),
+          el("th", {}, ["最終操作"]),
+        ])]),
+        body,
+      ]),
+    ]));
+  }
+
+  load();
+})();
