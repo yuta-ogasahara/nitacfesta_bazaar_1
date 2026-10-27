@@ -55,6 +55,7 @@
     exportLink("organizations", "団体別得票"),
     exportLink("stores", "店舗別タップ"),
     exportLink("suspicious", "要注意セッション"),
+    exportLink("excluding_high", "「高」の票を除いた得票"),
     exportLink("taps", "全タップ"),
     exportLink("votes", "全投票"),
   ]);
@@ -323,6 +324,49 @@
         body,
       ]),
     ]));
+    if (susResult.excluding_high) suspiciousEl.appendChild(excludingHigh(susResult.excluding_high));
+  }
+
+  /** 「高」のセッションの票を除いた団体別得票。元の得票・除く票・除いた後を並べ、順位が変わる団体を目立たせる */
+  function excludingHigh(x) {
+    var originalRank = {};
+    x.organizations.slice().sort(function (a, b) { return b.votes - a.votes || a.id - b.id; }).forEach(function (o, i, list) {
+      originalRank[o.id] = i > 0 && list[i - 1].votes === o.votes ? originalRank[list[i - 1].id] : i + 1;
+    });
+    var body = el("tbody", {}, x.organizations.map(function (o) {
+      var moved = originalRank[o.id] !== o.rank;
+      return el("tr", { style: (o.excluded > 0 ? "background:#fdecea;" : "") + (o.is_active ? "" : "opacity:0.5") }, [
+        el("td", { class: "num" }, [String(o.rank)]),
+        el("td", {}, [o.name, moved ? el("span", { style: "margin-left:6px;font-size:0.8rem;color:var(--muted)" }, ["（元は" + originalRank[o.id] + "位）"]) : null]),
+        el("td", { class: "num" }, [o.votes]),
+        el("td", { class: "num", style: o.excluded > 0 ? "color:var(--err);font-weight:700" : "color:var(--muted)" }, [o.excluded > 0 ? "−" + o.excluded : "0"]),
+        el("td", { class: "num", style: "font-weight:700" }, [o.adjusted]),
+      ]);
+    }));
+    return el("div", { style: "margin-top:20px" }, [
+      el("h3", { style: "margin:0 0 4px" }, ["「高」の票を除いた集計"]),
+      el("p", { style: "font-size:0.85rem;color:var(--muted);margin:0 0 8px" }, [
+        x.sessions === 0
+          ? "「高」と判定されたセッションはありません。"
+          : levelBadge("high"),
+        x.sessions === 0 ? null : " と判定された " + x.sessions + " セッションの票（合計 " + x.votes + " 票）を除いた場合の順位です。" +
+          "判定は目安なので、実際に除くかどうかは理由とタップの履歴を見て決めてください。",
+        " ",
+        exportLink("excluding_high", "CSV で保存"),
+      ]),
+      el("div", { style: "overflow-x:auto" }, [
+        el("table", {}, [
+          el("thead", {}, [el("tr", {}, [
+            el("th", { class: "num" }, ["順位"]),
+            el("th", {}, ["団体"]),
+            el("th", { class: "num", style: "white-space:nowrap" }, ["得票"]),
+            el("th", { class: "num", style: "white-space:nowrap" }, ["「高」の票"]),
+            el("th", { class: "num", style: "white-space:nowrap" }, ["除いた後"]),
+          ])]),
+          body,
+        ]),
+      ]),
+    ]);
   }
 
   var susOpen = {}; // 履歴を開いているセッション

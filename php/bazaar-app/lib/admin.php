@@ -170,7 +170,47 @@ function get_suspicious(): array
     usort($items, static fn (array $a, array $b): int =>
         [SUSPICIOUS_LEVELS[$b['level']], $b['taps']] <=> [SUSPICIOUS_LEVELS[$a['level']], $a['taps']]);
 
-    return ['generated_at' => date('c'), 'items' => array_slice($items, 0, 200), 'thresholds' => $th];
+    return [
+        'generated_at' => date('c'),
+        'items' => array_slice($items, 0, 200),
+        'excluding_high' => votes_excluding_high($items),
+        'thresholds' => $th,
+    ];
+}
+
+/**
+ * 「高」と判定されたセッションの票を除いた団体別得票（多い順、順位つき）。
+ * 除くかどうかは人が理由と履歴を見て決める前提で、比べるための参考として出す
+ */
+function votes_excluding_high(array $items): array
+{
+    $excluded = [];
+    $sessions = 0;
+    foreach ($items as $x) {
+        if ($x['level'] !== 'high') {
+            continue;
+        }
+        $sessions++;
+        foreach ($x['votes_by_org'] as $v) {
+            $excluded[$v['name']] = ($excluded[$v['name']] ?? 0) + $v['count'];
+        }
+    }
+    $rows = array_map(static fn (array $o): array => [
+        'id' => (int) $o['id'],
+        'name' => (string) $o['name'],
+        'is_active' => (bool) $o['is_active'],
+        'votes' => (int) $o['votes'],
+        'excluded' => $excluded[$o['name']] ?? 0,
+        'adjusted' => (int) $o['votes'] - ($excluded[$o['name']] ?? 0),
+    ], get_admin_summary(fresh: true)['organizations']);
+    usort($rows, static fn (array $a, array $b): int => [$b['adjusted'], $a['id']] <=> [$a['adjusted'], $b['id']]);
+
+    // 同じ票数は同じ順位（1, 2, 2, 4 …）
+    foreach ($rows as $i => &$r) {
+        $r['rank'] = $i > 0 && $rows[$i - 1]['adjusted'] === $r['adjusted'] ? $rows[$i - 1]['rank'] : $i + 1;
+    }
+    unset($r);
+    return ['sessions' => $sessions, 'votes' => array_sum($excluded), 'organizations' => $rows];
 }
 
 /**

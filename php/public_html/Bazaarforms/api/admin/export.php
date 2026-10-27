@@ -2,7 +2,7 @@
 declare(strict_types=1);
 require dirname(__DIR__, 2) . '/_init.php';
 
-/** CSV エクスポート。?type=organizations | stores | suspicious | taps | votes */
+/** CSV エクスポート。?type=organizations | stores | suspicious | excluding_high | taps | votes */
 
 require_admin();
 allow_methods('GET');
@@ -34,6 +34,14 @@ function build_export(string $type): ?array
                     $x['taps'], $x['balance'], $x['distinct_uids'],
                     $join($x['tap_stores']), $join($x['votes_by_org']), $x['created_at'], $x['last_seen_at'],
                 ], $s['items']),
+            ];
+        case 'excluding_high':
+            $s = get_suspicious()['excluding_high'];
+            return [
+                ['順位(除外後)', '団体ID', '団体名', '得票数', '「高」のセッションの票', '除外後の得票数', '有効'],
+                array_map(static fn (array $o): array => [
+                    $o['rank'], $o['id'], $o['name'], $o['votes'], $o['excluded'], $o['adjusted'], $o['is_active'] ? '1' : '0',
+                ], $s['organizations']),
             ];
         case 'taps':
             $rows = fetch_all('taps', 'uid,ctr,session_id,created_at', 'created_at.asc,uid.asc,ctr.asc');
