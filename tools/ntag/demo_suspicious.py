@@ -42,7 +42,9 @@ def at(hms):
 
 
 def add():
-    stores = {s["name"]: s["uid"] for s in sb.select("stores", {"select": "uid,name"})}
+    if sb.select("sessions", {"select": "id", "id": f"like.{PREFIX}*"}):
+        raise SystemExit("見本はもう入っています。入れ直すときは先に delete してください")
+    stores ={s["name"]: s["uid"] for s in sb.select("stores", {"select": "uid,name"})}
     orgs = {o["name"]: o["id"] for o in sb.select("organizations", {"select": "id,name"})}
     names = [n for n in sorted(orgs, key=lambda n: orgs[n]) if n in stores] + ["本部"]
     # 参考: 1 日に何十回も回る人（どの店も 2 回まで、10 分おき）
