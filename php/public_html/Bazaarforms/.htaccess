@@ -3,9 +3,22 @@ Options -Indexes
 
 <IfModule mod_headers.c>
   Header set X-Robots-Tag "noindex, nofollow"
+  # 以降は HTTPS だけを使わせる（暗号化なしの通信を途中で書き換えられないように）
+  Header always set Strict-Transport-Security "max-age=604800"
+  # 他のサイトの枠（iframe）の中に表示させない（管理画面のボタンを押させるクリックジャッキング対策）
+  Header always set X-Frame-Options "DENY"
+  Header always set Content-Security-Policy "frame-ancestors 'none'"
+  Header always set X-Content-Type-Options "nosniff"
+  # タグの URL や QR ページの鍵を、リンク先のサイトに送らない
+  Header always set Referrer-Policy "same-origin"
 </IfModule>
 
 RewriteEngine On
+
+# HTTP で来たら HTTPS へ（管理画面のパスワードや Cookie を暗号化なしで送らせない）。
+# このフォルダで RewriteEngine On にすると上の階層の転送設定が効かなくなるので、ここにも書く
+RewriteCond %{HTTPS} !on
+RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [R=301,L]
 
 # PHP を CGI で動かすサーバーでも、管理画面の Basic 認証のヘッダーを PHP に渡す
 RewriteCond %{HTTP:Authorization} .
