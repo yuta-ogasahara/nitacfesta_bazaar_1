@@ -290,25 +290,8 @@ XServer のファイルマネージャで `bazaar-app/config.php` を編集し�
 | ロゴの画像 | `php/public_html/Bazaarforms/assets/nitacfesta-logo.png`（同じ名前で置き換える） |
 | ロゴの説明文（2026 と入っている）と大きさ | `php/bazaar-app/lib/view.php` の `festa_logo()` |
 | 投票画面の文章・使い方・注意 | `php/public_html/Bazaarforms/index.php` |
-| 色 | `php/public_html/Bazaarforms/assets/style.css` の先頭 |
+| 背景色 | `php/public_html/Bazaarforms/assets/style.css` の先頭 |
 
-## サーバーに新しく置く
-
-1. XServer のサーバーパネル「MySQL設定」で、データベース（文字コードは utf8mb4）とユーザーを作り、ユーザーに権限を付ける
-2. 上の表のとおりにファイルを置く。`.htaccess` は隠しファイルなので、忘れずに置く
-3. `config.example.php` を `config.php` という名前でコピーし、値を書く。`sdm_mac_key` は、今あるタグに入っている鍵と同じにする
-4. 管理画面を開く。テーブルは自動で作られ、「準備中」から始まる
-
-更新するときは、サーバーのファイルをバックアップしてから、同じ場所に上書きします。`config.php` はリポジトリに入っていないので、そのまま残ります。GitHub の `main` を変えても、XServer には自動で反映されません。
-
-## Supabase 版から引っ越す（1 回だけ）
-
-2026 年度は DB に Supabase を使っていました。`config.php` に `supabase_url` と `supabase_service_role_key` を残したまま管理画面を開くと、DB が空のときだけ取り込みの画面が出ます。
-
-- Supabase のデータは読むだけで、変更しない
-- 取り込んだあとは締め切り済みの状態になる
-- **取り込まずに始めると、前の年に使われた URL がもう一度使えてしまう**（使用済みの記録も一緒に移しているため）
-- 件数を確かめたら、`config.php` の Supabase の 2 行は消してよい
 
 ## しくみの要点
 
@@ -322,23 +305,4 @@ XServer のファイルマネージャで `bazaar-app/config.php` を編集し�
 
 タグの詳しい設定（SDM のオフセットなど）は [旧版の説明](docs/old-nextjs.md#ntag-424-dna-に書き込む-url-テンプレート)にあります。書き込む URL は `tools/ntag/ntag424.py` の `URL_HOST_PATH` です。
 
-## バックアップ
 
-「年度の切り替え」で保存した記録は、サイトと同じデータベースの中にあります。年に 1 回は CSV と「全データの控え」を PC にも保存してください。データベース全体は、XServer の phpMyAdmin からエクスポートできます。全データの控えを管理画面から読み込んで戻す機能はありません。
-
-## `tools/ntag/` のプログラム
-
-| ファイル | 内容 |
-|---|---|
-| `new_tags.py` | 新品のタグの書き込みと Key 0 の変更 |
-| `ntag424.py verify` / `keyprobe.py` | タグを読んで確かめるだけ（書き換えない） |
-| `loadtest.py` | **本番**への負荷テスト。票が実際に入るので、当日や結果の確定前には使わない |
-| `add_tags.py` `assign.py` `demo_suspicious.py` | Supabase 版のときのもの。今は使えない |
-
-## テスト
-
-```bash
-TEST_DB_PORT=3306 TEST_DB_USER=... TEST_DB_PASSWORD=... php tests/php/run.php
-```
-
-`bazaar_test` という名前のデータベースを先に作っておきます。**中身はすべて消えます。** 本番のデータベースがあるサーバーでは実行しないでください。
