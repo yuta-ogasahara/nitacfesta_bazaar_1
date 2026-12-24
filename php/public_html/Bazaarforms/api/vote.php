@@ -19,21 +19,13 @@ if ($parsed === null) {
 }
 
 try {
-    $result = sb_rpc('cast_votes', [
-        'p_session' => $sessionId,
-        'p_key' => $parsed['idempotencyKey'],
-        'p_allocations' => array_map(static fn (array $a): array => [
-            'organization_id' => $a['organizationId'],
-            'count' => $a['count'],
-        ], $parsed['allocations']),
-    ]);
+    $result = cast_votes($sessionId, $parsed['idempotencyKey'], $parsed['allocations']);
 } catch (Throwable $e) {
     log_error('vote', $e);
     send_json(['status' => 'error'], 503);
 }
 
-$status = is_array($result) ? ($result['status'] ?? null) : null;
-switch ($status) {
+switch ($result['status']) {
     case 'ok':
     case 'duplicate':
         send_json($result);
@@ -43,5 +35,5 @@ switch ($status) {
     case 'no_session':
         send_json(['status' => 'insufficient', 'balance' => 0], 409);
     default:
-        send_json(is_array($result) ? $result : ['status' => 'error'], 400);
+        send_json($result, 400);
 }

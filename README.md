@@ -3,6 +3,58 @@
 食品を購入した来場者が NFC タグ（NXP NTAG 424 DNA）にスマホをタッチすると投票権を 1 個獲得し、
 貯めた投票権を好きな団体にまとめて投票できるシステムです。
 
+**本番は `php/` の PHP 版（XServer + MySQL）です。** `app/` `lib/` `supabase/` にある Next.js 版は最初に作ったもので、今は使っていません。
+
+---
+
+## PHP 版（本番）
+
+### 毎年の作業（すべて管理画面 `/Bazaarforms/admin/` でできる）
+
+1. **年度の切り替え** … 前の年の記録を保存して空にする。「準備中」になる
+2. **団体** … 今年の団体を登録する（Excel から貼り付けできる）
+3. **タグ・QR** … スマホで「タッチで登録」を始め、タグに 1 枚ずつタッチして団体を選ぶ
+4. **集計** … 当日「投票の受付を始める」、終わったら「投票を締め切る」を押し、CSV を保存する
+
+ドメイン・URL・鍵（`sdm_mac_key`）が変わらなければ、タグは書き直さずに毎年使えます。
+
+### サーバーに置くとき
+
+1. XServer のサーバーパネル「MySQL設定」で、データベースとユーザーを作り、ユーザーに権限を付ける
+2. `php/bazaar-app/` を `public_html` の外（`nitacfesta.com/bazaar-app/`）に、`php/public_html/Bazaarforms/` を `public_html/Bazaarforms/` に置く
+3. `bazaar-app/config.example.php` を `config.php` にコピーして値を書く。**`sdm_mac_key` は今タグに入っている鍵と同じにする**
+4. 管理画面を開く。テーブルは自動で作られる
+
+PHP 8.1 以上、MySQL 5.7 以上または MariaDB 10.5 以上が必要です。
+
+### Supabase 版からの引っ越し（1 回だけ）
+
+`config.php` に `supabase_url` と `supabase_service_role_key` を残したまま管理画面を開くと、取り込みの画面が出ます。
+前の年のタップの記録も取り込むので、前の年の URL は引っ越し後も使えません。
+**取り込まずに始めると、前の年に使われた URL がもう一度使えてしまいます。** 取り込んだら Supabase の 2 行は消してかまいません。
+
+### なくしてはいけないもの（このリポジトリには入っていない）
+
+- `config.php`（`sdm_mac_key` など）
+- タグのマスターキー（Key 0）のファイル。なくすと、今のタグは二度と書き直せない
+
+### タグ書き込みスクリプト（`tools/ntag/`）
+
+`new_tags.py`（新品のタグの書き込み）は DB を使わないので、そのまま使えます。書き込んだタグは管理画面の「タッチで登録」で登録します。
+`add_tags.py` `assign.py` `demo_suspicious.py` は Supabase に書き込むので、MySQL 版では使えません。
+
+### テスト
+
+```bash
+TEST_DB_PORT=3306 TEST_DB_USER=... TEST_DB_PASSWORD=... php tests/php/run.php
+```
+
+`bazaar_test` というデータベースの中身をすべて消して使います。
+
+---
+
+# 以下は Next.js 版（今は使っていない）の説明
+
 - Next.js 16 (App Router) + TypeScript
 - Supabase (PostgreSQL)
 - Vercel デプロイ前提（リージョン `hnd1` = 東京）

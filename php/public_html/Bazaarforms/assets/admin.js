@@ -196,17 +196,17 @@
     votingEl.appendChild(el("div", { class: "voting-row" }, [
       el("div", {}, [
         el("div", { class: "voting-label" }, ["投票の受付"]),
-        el("div", { class: "voting-state" }, [v.closed ? "締め切り済み（" + fmt(v.closed_at) + "）" : "受付中"]),
+        el("div", { class: "voting-state" }, [v.preparing ? "準備中（まだ受け付けていません）" : v.closed ? "締め切り済み（" + fmt(v.closed_at) + "）" : "受付中"]),
       ]),
       el("button", {
         class: "btn" + (v.closed ? " secondary" : ""),
         type: "button",
         style: "width:auto;padding:10px 18px;font-size:0.95rem",
         onclick: function () { votingConfirming = true; votingError = false; renderVoting(); },
-      }, [v.closed ? "受付を再開する" : "投票を締め切る"]),
+      }, [v.preparing ? "投票の受付を始める" : v.closed ? "受付を再開する" : "投票を締め切る"]),
     ]));
 
-    if (v.closed) {
+    if (v.closed && !v.preparing) {
       votingEl.appendChild(el("p", { class: "voting-note" }, [
         "結果を確定するため、", exportLink("organizations", "団体別得票"), "と", exportLink("votes", "全投票"), "の CSV を保存してください。",
       ]));
@@ -215,18 +215,18 @@
     if (!votingConfirming) return;
     var cancel = function () { if (!votingSending) { votingConfirming = false; renderVoting(); } };
     var modal = el("div", { class: "modal stale" }, [
-      el("h2", { style: "margin-top:0" }, [next ? "投票を締め切りますか？" : "投票の受付を再開しますか？"]),
+      el("h2", { style: "margin-top:0" }, [next ? "投票を締め切りますか？" : v.preparing ? "投票の受付を始めますか？" : "投票の受付を再開しますか？"]),
       next
         ? el("ul", {}, [
             el("li", {}, ["来場者は投票できなくなります（処理中の投票は完了を待ってから締め切ります）"]),
             el("li", {}, ["タグにタッチしても投票権はもらえず、「投票は締め切りました」と表示されます"]),
             el("li", {}, ["誤って押した場合は「受付を再開する」で元に戻せます"]),
           ])
-        : el("p", {}, ["来場者は再び、タッチで投票権をもらい、投票できるようになります。"]),
+        : el("p", {}, ["来場者がタッチで投票権をもらい、投票できるようになります。"]),
       votingError ? el("div", { class: "banner err" }, ["切り替えに失敗しました。もう一度お試しください。"]) : null,
       el("div", { class: "actions" }, [
         el("button", { class: "btn", type: "button", disabled: votingSending, onclick: function () { applyVoting(next); } }, [
-          votingSending ? "切り替え中…" : next ? "締め切る" : "再開する",
+          votingSending ? "切り替え中…" : next ? "締め切る" : v.preparing ? "始める" : "再開する",
         ]),
         el("button", { class: "btn secondary", type: "button", disabled: votingSending, onclick: cancel }, ["キャンセル"]),
       ]),

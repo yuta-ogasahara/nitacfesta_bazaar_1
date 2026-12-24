@@ -141,3 +141,37 @@ h2 { font-size: 1.1rem; margin: 24px 0 8px; }
 .howto-steps p { margin: 2px 0 0; font-size: 0.95rem; }
 /* hidden 属性の要素は、display を指定したクラスが付いていても必ず隠す */
 [hidden] { display: none !important; }
+/* 管理画面: メニューとフォーム */
+.admin-nav { background: var(--card); border-bottom: 1px solid var(--border); overflow-x: auto; }
+.admin-nav nav { display: flex; gap: 4px; max-width: 1100px; margin: 0 auto; padding: 0 12px; }
+.admin-nav a { padding: 12px; white-space: nowrap; text-decoration: none; color: var(--text); border-bottom: 3px solid transparent; }
+.admin-nav a[aria-current] { font-weight: 700; color: var(--accent); border-bottom-color: var(--accent); }
+.admin main.narrow { max-width: 560px; }
+.admin .help { font-size: 0.85rem; font-weight: 400; color: var(--muted); }
+.admin .scroll { overflow-x: auto; }
+.admin .scroll td, .admin .scroll th { white-space: nowrap; }
+.admin tr.off td, .admin .row-form.off label:not(.check) { opacity: 0.55; }
+.admin .mode-on { background: var(--ok-bg); border-color: var(--ok); }
+.btn.small { display: inline-block; width: auto; padding: 8px 16px; font-size: 0.95rem; }
+.admin input:not([type=checkbox]):not([type=radio]), .admin select, .admin textarea {
+  display: block; width: 100%; margin-top: 4px; padding: 10px; font: inherit; color: var(--text);
+  background: #fff; border: 1px solid #a99a5a; border-radius: 8px;
+}
+.admin .field { display: block; margin: 0 0 16px; }
+.admin .check { display: flex; align-items: flex-start; gap: 8px; padding: 4px 0; }
+.admin .check input { flex: none; width: 20px; height: 20px; margin: 2px 0 0; accent-color: var(--accent); }
+.admin fieldset { border: 1px solid var(--border); border-radius: 8px; margin: 0 0 12px; }
+.admin .row-form {
+  position: relative; display: grid; gap: 8px 12px; align-items: end; padding: 12px 0; border-bottom: 1px solid var(--border);
+  grid-template-columns: auto 1fr 1fr auto auto;
+}
+.admin .row-form label { font-size: 0.85rem; }
+.admin .row-form .check { padding: 10px 0; }
+.admin .row-actions { display: flex; gap: 8px; min-width: 150px; }
+.admin .move { display: flex; gap: 4px; }
+.admin .move button { width: 44px; height: 44px; font-size: 1.1rem; border: 1px solid #a99a5a; border-radius: 8px; background: #fff; color: var(--text); }
+.admin .move button:disabled { opacity: 0.35; }
+.admin .default-submit { position: absolute; width: 1px; height: 1px; padding: 0; border: 0; overflow: hidden; clip-path: inset(50%); }
+@media (max-width: 760px) {
+  .admin .row-form { grid-template-columns: 1fr; }
+}

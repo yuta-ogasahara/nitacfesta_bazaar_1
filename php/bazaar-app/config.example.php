@@ -1,10 +1,12 @@
 <?php
 // config.php にコピーして値を設定する。config.php は Web から見えない場所（bazaar-app/）に置くこと
 return [
-    // ---- Supabase ----
-    // プロジェクト設定 > API から取得。service_role キーは絶対にブラウザへ出さないこと
-    'supabase_url' => 'https://xxxxxxxxxxxx.supabase.co',
-    'supabase_service_role_key' => 'eyJhbGciOi...',
+    // ---- データベース（XServer のサーバーパネル > MySQL設定 で作ったもの） ----
+    // ホスト名は「MySQL設定」のページの下に書いてある（例: localhost や mysql1234.xserver.jp）
+    'db_host' => 'localhost',
+    'db_name' => '',
+    'db_user' => '',
+    'db_password' => '',
 
     // ---- NTAG 424 DNA ----
     // SDM の MAC 計算に使う AES-128 鍵（SDMFileRead に設定した鍵）。HEX 32 桁
@@ -16,16 +18,26 @@ return [
     'admin_user' => 'admin',
     'admin_password' => '',
 
-    // ---- 不正検知のしきい値 ----
-    // このタップ数以上のセッションを要注意として表示
-    'suspicious_tap_threshold' => 10,
-    // 「短い時間」（秒）の中で suspicious_burst_count 回以上タップしたセッションを要注意として表示
-    'suspicious_burst_window_sec' => 300,
-    'suspicious_burst_count' => 6,
+    // ---- 不正検知のしきい値（書かなければこの値） ----
+    'suspicious_same_store_window_sec' => 300, // 同じ店舗のタグに、この秒数の中で…
+    'suspicious_same_store_burst' => 4,        //   …この回数以上タッチ → 高
+    'suspicious_same_store_total' => 5,        // 同じ店舗のタグに合計この回数以上 → 中
+    'suspicious_min_move_sec' => 20,           // 別の店舗へこの秒数未満で続けてタッチ → 中
+    'suspicious_self_vote_min_taps' => 5,      // この回数以上タッチし、下の割合以上が 1 店舗で、
+    'suspicious_self_vote_percent' => 70,      //   票もこの割合（%）以上をその店舗に投票 → 高
+    'suspicious_total_taps' => 25,             // 合計この回数以上 → 参考
+
+    // ---- QR コード（NFC が読めないスマホ用） ----
+    'qr_ttl_sec' => 90,   // 発行から何秒使えるか
+    'qr_link_salt' => '', // 変えると、お店に渡した QR ページのリンクがすべて無効になる
 
     // ---- 公開場所 ----
     // https://www.nitacfesta.com/Bazaarforms で公開する場合は '/Bazaarforms'（末尾の / は付けない）
     'base_path' => '/Bazaarforms',
     // https で公開するなら true のまま。http://localhost で動作確認するときだけ false にする
     'cookie_secure' => true,
+
+    // ---- 以前の Supabase 版からデータを取り込むときだけ書く。取り込んだら消してよい ----
+    // 'supabase_url' => 'https://xxxxxxxxxxxx.supabase.co',
+    // 'supabase_service_role_key' => '',
 ];

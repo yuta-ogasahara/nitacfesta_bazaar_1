@@ -13,4 +13,4 @@ try {
     log_error('admin', $e);
     send_json(['error' => 'failed'], 503);
 }
-send_json(['voting' => ['closed' => $voting['closed'], 'closed_at' => $voting['closedAt']]] + $summary);
+send_json(['voting' => $voting] + $summary);

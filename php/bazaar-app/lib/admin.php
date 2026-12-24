@@ -22,10 +22,7 @@ function get_admin_summary(bool $fresh = false): array
             return $cached;
         }
     }
-    $data = sb_rpc('admin_summary');
-    if (!is_array($data)) {
-        throw new SupabaseError('admin_summary: unexpected response');
-    }
+    $data = query_admin_summary();
     if (is_dir(dirname($path)) || @mkdir(dirname($path), 0700)) {
         // 途中まで書いたファイルを他のリクエストが読まないよう、別名で書いてから置き換える
         $tmp = $path . '.' . bin2hex(random_bytes(4));
@@ -36,15 +33,32 @@ function get_admin_summary(bool $fresh = false): array
     return $data;
 }
 
-/** 投票を締め切る / 再開する。締め切りは DB 側で処理中のタッチ・投票の完了を待ってから切り替わる */
-function set_voting_closed(bool $closed): array
+/** 集計の使い回しをやめ、次の表示で必ず DB から取り直す */
+function clear_summary_cache(): void
 {
-    $data = sb_rpc('set_voting_closed', ['p_closed' => $closed]);
-    @unlink(summary_cache_path()); // 管理画面にすぐ反映させる
-    if (!is_array($data)) {
-        throw new SupabaseError('set_voting_closed: unexpected response');
-    }
-    return $data;
+    @unlink(summary_cache_path());
+}
+
+function query_admin_summary(): array
+{
+    $orgs = db_all('SELECT o.id, o.name, o.is_active, CAST(COALESCE(SUM(v.count), 0) AS SIGNED) AS votes
+        FROM organizations o LEFT JOIN votes v ON v.organization_id = o.id
+        GROUP BY o.id, o.name, o.is_active ORDER BY votes DESC, o.id');
+    $names = tag_names();
+    $stores = db_all('SELECT uid, COUNT(*) AS taps, COUNT(DISTINCT session_id) AS sessions, MAX(created_at) AS last_tap_at
+        FROM taps GROUP BY uid ORDER BY taps DESC, uid');
+    return [
+        'generated_at' => date('c'),
+        'summary' => [
+            'sessions' => db_int('SELECT COUNT(*) FROM sessions'),
+            'taps' => db_int('SELECT COUNT(*) FROM taps'),
+            'votes' => db_int('SELECT COALESCE(SUM(count), 0) FROM votes'),
+            'unused_balance' => db_int('SELECT COALESCE(SUM(balance), 0) FROM sessions'),
+        ],
+        'organizations' => array_map(static fn (array $o): array => ['is_active' => (bool) $o['is_active']] + $o, $orgs),
+        'stores' => array_map(static fn (array $x): array =>
+            ['name' => $names['u' . $x['uid']] ?? null, 'last_tap_at' => iso_time($x['last_tap_at'])] + $x, $stores),
+    ];
 }
 
 function int_config(string $name, int $fallback): int
@@ -85,13 +99,14 @@ const SUSPICIOUS_LEVELS = ['high' => 3, 'mid' => 2, 'info' => 1];
 function get_suspicious(): array
 {
     $th = suspicious_thresholds();
-    $storeNames = array_column(sb_select('stores', ['select' => 'uid,name']), 'name', 'uid');
-    $orgNames = array_column(sb_select('organizations', ['select' => 'id,name']), 'name', 'id');
-    $storeName = static fn (string $uid): string => $storeNames[$uid] ?? '（未登録 ' . $uid . '）';
+    $storeNames = tag_names();
+    $orgNames = array_column(db_all('SELECT id, name FROM organizations'), 'name', 'id');
+    $storeName = static fn (string $uid): string => $storeNames['u' . $uid] ?? '（未登録 ' . $uid . '）';
 
     $tapsBySession = [];
-    foreach (fetch_all('taps', 'uid,session_id,created_at', 'created_at.asc,uid.asc,ctr.asc') as $r) {
-        $tapsBySession[$r['session_id']][] = ['uid' => $r['uid'], 'at' => $r['created_at'], 'ts' => timestamp($r['created_at'])];
+    foreach (db_run('SELECT uid, session_id, created_at FROM taps ORDER BY created_at, uid, ctr') as $r) {
+        $at = iso_time($r['created_at']);
+        $tapsBySession[$r['session_id']][] = ['uid' => $r['uid'], 'at' => $at, 'ts' => timestamp($at)];
     }
 
     // タップだけで決まる条件を先に調べ、自分の店への投票の判定に票が要るセッションも拾っておく
@@ -113,11 +128,11 @@ function get_suspicious(): array
     $votes = [];
     $sessions = [];
     foreach (array_chunk(array_map('strval', array_keys($found)), 50) as $chunk) {
-        $in = 'in.(' . implode(',', $chunk) . ')';
-        foreach (fetch_all('votes', 'organization_id,count,session_id', 'id.asc', ['session_id' => $in]) as $r) {
+        $in = '(' . implode(',', array_fill(0, count($chunk), '?')) . ')';
+        foreach (db_all("SELECT organization_id, count, session_id FROM votes WHERE session_id IN $in ORDER BY id", $chunk) as $r) {
             $votes[$r['session_id']][] = $r;
         }
-        foreach (fetch_all('sessions', 'id,balance,created_at,last_seen_at', 'id.asc', ['id' => $in]) as $r) {
+        foreach (db_all("SELECT id, balance, created_at, last_seen_at FROM sessions WHERE id IN $in", $chunk) as $r) {
             $sessions[$r['id']] = $r;
         }
     }
@@ -160,8 +175,8 @@ function get_suspicious(): array
             'taps' => count($taps),
             'balance' => (int) ($s['balance'] ?? 0),
             'distinct_uids' => count($byStore),
-            'created_at' => $s['created_at'] ?? null,
-            'last_seen_at' => $s['last_seen_at'] ?? null,
+            'created_at' => iso_time($s['created_at'] ?? null),
+            'last_seen_at' => iso_time($s['last_seen_at'] ?? null),
             'tap_stores' => name_counts($byStore),
             'votes_by_org' => name_counts($byOrg),
             'tap_log' => array_map(static fn (array $t): array => ['at' => $t['at'], 'store' => $storeName($t['uid'])], $taps),
@@ -266,7 +281,7 @@ function tap_reasons(array $taps, array $th, callable $storeName): array
     return $reasons;
 }
 
-/** DB の日時（2026-11-01T10:00:00.123456+00:00）を秒（小数つき）にする */
+/** DB の日時（2026-11-01T10:00:00.123456+09:00）を秒（小数つき）にする */
 function timestamp(string $at): float
 {
     return (float) (new DateTimeImmutable($at))->format('U.u');
@@ -276,20 +291,6 @@ function timestamp(string $at): float
 function name_counts(array $m): array
 {
     return array_map(static fn ($name, int $count): array => ['name' => (string) $name, 'count' => $count], array_keys($m), $m);
-}
-
-/** PostgREST の 1000 行制限を超えて全件取得する。$orderBy は同順位が出ない列の組にすること */
-function fetch_all(string $table, string $columns, string $orderBy, array $filters = []): array
-{
-    $page = 1000;
-    $out = [];
-    for ($offset = 0; ; $offset += $page) {
-        $rows = sb_select($table, ['select' => $columns, 'order' => $orderBy, 'limit' => $page, 'offset' => $offset] + $filters);
-        array_push($out, ...$rows);
-        if (count($rows) < $page) {
-            return $out;
-        }
-    }
 }
 
 /** Basic 認証の資格情報。PHP を CGI で動かすサーバーでは .htaccess で渡した環境変数から読む */

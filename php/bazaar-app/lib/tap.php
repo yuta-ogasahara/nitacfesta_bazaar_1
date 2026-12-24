@@ -7,10 +7,10 @@ declare(strict_types=1);
  *   2. CMAC 検証（定数時間比較）
  *   3. リプレイ防止付きで投票権を付与
  *
- * $redeem は uid+ctr の記録と残高加算を原子的に行う関数（本番は Supabase の redeem_tap）。
- *   fn(string $sessionId, string $uid, int $ctr): 'ok' | 'already_mine' | 'used' | 'closed'
+ * $redeem は uid+ctr の記録と残高加算を原子的に行う関数（本番は lib/ballot.php の redeem_tap）。
+ *   fn(string $sessionId, string $uid, int $ctr): 'ok' | 'already_mine' | 'used' | 'closed' | 'preparing' | 'disabled'
  *
- * 戻り値: ['kind' => 'granted' | 'already_mine' | 'used' | 'closed' | 'invalid' | 'expired' | 'error', 'error' => ?Throwable]
+ * 戻り値: ['kind' => 'granted' | 'already_mine' | 'used' | 'closed' | 'preparing' | 'disabled' | 'invalid' | 'expired' | 'error', 'error' => ?Throwable]
  *   expired は期限切れの QR コード（lib/qr.php）
  */
 function process_tap(array $query, string $sessionId, string $key, callable $redeem): array
@@ -31,7 +31,7 @@ function process_tap(array $query, string $sessionId, string $key, callable $red
     return match ($status) {
         'ok' => ['kind' => 'granted'],
         'already_mine' => ['kind' => 'already_mine'],
-        'closed' => ['kind' => 'closed'],
+        'closed', 'preparing', 'disabled' => ['kind' => $status],
         default => ['kind' => 'used'],
     };
 }
@@ -44,18 +44,6 @@ function check_tap_url(array $query, string $key): ?array
         return null;
     }
     return $params;
-}
-
-/** Supabase の redeem_tap() を呼ぶ */
-function supabase_redeem(string $sessionId, string $uid, int $ctr): string
-{
-    $data = sb_rpc('redeem_tap', ['p_session' => $sessionId, 'p_uid' => $uid, 'p_ctr' => $ctr]);
-    $row = is_array($data) && array_is_list($data) ? ($data[0] ?? null) : $data;
-    $status = is_array($row) ? ($row['status'] ?? null) : null;
-    if (!in_array($status, ['ok', 'already_mine', 'used', 'closed'], true)) {
-        throw new RuntimeException('unexpected redeem_tap result: ' . json_encode($data));
-    }
-    return $status;
 }
 
 /**
