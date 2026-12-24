@@ -102,7 +102,12 @@ page_head('明石高専祭バザー王投票');
     <div><span class="num"><?= $balance ?></span><span class="unit">票</span></div>
   </div>
   <hr class="panel-divider">
-<?php if ($voting['closed']): ?>
+<?php if ($voting['preparing']): ?>
+  <div class="empty">
+    <p class="big">ただいま準備中です</p>
+    <p>投票の受け付けはまだ始まっていません。</p>
+  </div>
+<?php elseif ($voting['closed']): ?>
   <div class="empty">
     <p class="big">投票は締め切りました</p>
     <p>ご参加ありがとうございました。結果の発表をお待ちください。</p>

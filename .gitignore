@@ -22,3 +22,7 @@ tools/ntag/*.csv
 tools/ntag/*-output.txt
 __pycache__/
 tools/ntag/sessions.txt
+
+# PHP 版が実行中に作るもの
+php/bazaar-app/logs/
+php/bazaar-app/cache/

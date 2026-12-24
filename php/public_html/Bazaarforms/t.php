@@ -43,6 +43,10 @@ if (request_method() === 'GET') {
     if ($params === null) {
         redirect_to('/tap-error?reason=invalid');
     }
+    // 管理画面の「タッチで登録」中のスマホなら、投票権を付けずにタグの登録画面へ
+    if (tag_mode_on() && $params['ctr'] < QR_CTR_BASE) {
+        redirect_to('/admin/tag?' . http_build_query(['uid' => $params['uid'], 'ctr' => $params['ctrHex'], 'cmac' => $params['cmac']]));
+    }
     if (qr_expired($params)) {
         redirect_to('/tap-error?reason=expired');
     }
@@ -63,7 +67,7 @@ if ($key === null) {
     retryable($query);
 }
 
-$result = process_tap($query, $sessionId, $key, 'supabase_redeem');
+$result = process_tap($query, $sessionId, $key, 'redeem_tap');
 switch ($result['kind']) {
     case 'granted':
         redirect_to('/?tap=ok');
@@ -73,6 +77,10 @@ switch ($result['kind']) {
         redirect_to('/tap-error?reason=used');
     case 'closed':
         redirect_to('/tap-error?reason=closed');
+    case 'preparing':
+        redirect_to('/tap-error?reason=preparing');
+    case 'disabled':
+        redirect_to('/tap-error?reason=disabled');
     case 'invalid':
         redirect_to('/tap-error?reason=invalid');
     case 'expired':

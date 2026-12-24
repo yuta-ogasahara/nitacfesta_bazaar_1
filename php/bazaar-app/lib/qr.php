@@ -85,11 +85,10 @@ function qr_payload(string $uid, int $ctr): array
 /** この QR が使われたか */
 function qr_used(string $uid, int $ctr): bool
 {
-    return sb_select('taps', ['select' => 'ctr', 'uid' => 'eq.' . $uid, 'ctr' => 'eq.' . $ctr, 'limit' => 1]) !== [];
+    return db_one('SELECT 1 FROM taps WHERE uid = ? AND ctr = ?', [$uid, $ctr]) !== null;
 }
 
 function store_name(string $uid): ?string
 {
-    $rows = sb_select('stores', ['select' => 'name', 'uid' => 'eq.' . $uid]);
-    return $rows[0]['name'] ?? null;
+    return tag_names()['u' . $uid] ?? null;
 }
