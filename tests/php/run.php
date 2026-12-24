@@ -18,7 +18,7 @@ mkdir($dir);
 file_put_contents("$dir/config.php", '<?php return ' . var_export([
     'db_host' => '127.0.0.1', 'db_port' => (int) (getenv('TEST_DB_PORT') ?: 3306), 'db_name' => DB,
     'db_user' => getenv('TEST_DB_USER') ?: 'root', 'db_password' => getenv('TEST_DB_PASSWORD') ?: '',
-    'sdm_mac_key' => '00112233445566778899AABBCCDDEEFF', 'admin_user' => 'admin', 'admin_password' => 'pw',
+    'sdm_mac_key' => '00112233445566778899AABBCCDDEEFF', 'ntag_key0' => 'A1A2A3A4A5A6A7A8A9AAABACADAEAFB0', 'admin_user' => 'admin', 'admin_password' => 'pw',
     'base_path' => '/Bazaarforms', 'cookie_secure' => false,
     'supabase_url' => 'http://127.0.0.1:' . (PORT + 1), 'supabase_service_role_key' => 'k',
 ], true) . ';');
@@ -369,6 +369,33 @@ same([$r['status'], str_contains($r['body'], 'データベースにつながり�
 same(http('GET', '/')['status'], 200, 'DB につながらなくても投票画面はエラーの案内を出す');
 file_put_contents("$dir/config.php", $config);
 db()->exec('DELETE FROM app_settings');
+
+// ---------------------------------------------------------------- 新品タグの書き込み（リーダーとタグは模擬）
+same(http('POST', '/api/admin/tagwriter', [], ['json' => true])['status'], 401, 'タグの書き込みは認証が必要');
+same(admin('POST', '/api/admin/tagwriter', [], ['json' => true, 'origin' => 'https://evil.example'])['status'], 403, '他サイトからは書き込めない');
+same(bin2hex("\x00") . '4000e0000100c1f1e12c00003f00004b00004b0000', tag_target_settings(), '設定が tools/ntag と同じ');
+has(admin('GET', '/admin/writer')['body'], 'writer-start', '書き込みの画面');
+$config = file_get_contents("$dir/config.php");
+file_put_contents("$dir/config.php", str_replace("'A1A2A3A4A5A6A7A8A9AAABACADAEAFB0'", "'" . str_repeat('0', 32) . "'", $config));
+has(admin('GET', '/admin/writer')['body'], 'まだ使えません', 'Key 0 が初期値のままなら使わせない');
+file_put_contents("$dir/config.php", $config);
+db()->exec('DELETE FROM taps');
+db()->exec('DELETE FROM tags');
+add_organizations('書込テスト団体');
+exec('node --version 2>/dev/null', $o, $noNode);
+if ($noNode === 0) {
+    $out = [];
+    exec('node ' . escapeshellarg(__DIR__ . '/writer.test.mjs') . ' ' . BASE . ' ' . config('ntag_key0') . ' ' . config('sdm_mac_key') . ' 2>&1', $out, $code);
+    same($code, 0, "タグの書き込み\n" . implode("\n", $out));
+    echo '書き込み: ', end($out), "\n";
+    $written = '04C0FFEE000001';
+    same(find_tag($written)['org_name'], '書込テスト団体', '書き込んだタグが登録される');
+    same(tap('w1', $written, 1), '/tap-error?reason=used', '書き込みの確認で読んだ URL は使えない');
+    $n = db_int('SELECT min_ctr FROM tag_counters WHERE uid = ?', [$written]);
+    same(tap('w1', $written, $n + 1), '/?tap=ok', '次のタッチから使える');
+} else {
+    echo "node がないので、タグの書き込みのテストは飛ばしました\n";
+}
 
 // ---------------------------------------------------------------- 使い方
 require __DIR__ . '/sync-manual.php';

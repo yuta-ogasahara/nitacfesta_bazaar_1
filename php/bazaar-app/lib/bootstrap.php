@@ -40,6 +40,7 @@ require_once __DIR__ . '/queries.php';
 require_once __DIR__ . '/admin.php';
 require_once __DIR__ . '/qr.php';
 require_once __DIR__ . '/manage.php';
+require_once __DIR__ . '/tagwriter.php';
 require_once __DIR__ . '/export.php';
 require_once __DIR__ . '/import.php';
 require_once __DIR__ . '/settings.php';

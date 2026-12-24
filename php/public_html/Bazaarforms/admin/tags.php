@@ -42,6 +42,12 @@ admin_page_head('タグ・QR', '/admin/tags');
 <?php endif; ?>
 </section>
 
+<section class="card">
+<h2 style="margin-top:0">タグを増やす</h2>
+<p>買ったばかりのタグは、使う前に書き込みが要ります。PC とカードリーダーを使います。</p>
+<a class="btn small secondary" href="<?= h(url('/admin/writer')) ?>">新しいタグの書き込み</a>
+</section>
+
 <?php if ($missing !== []): ?>
 <div class="banner warn">まだタグがない団体：<?= h(implode('、', array_column($missing, 'name'))) ?></div>
 <?php endif; ?>
