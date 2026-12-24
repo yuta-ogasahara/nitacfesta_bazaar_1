@@ -12,7 +12,7 @@ allow_methods('GET');
 $uid = qr_authorized_uid($_GET['s'] ?? null, $_GET['k'] ?? null);
 if ($uid === null) {
     http_response_code(403);
-    page_head('QRコード | 明石高専祭バザー王投票');
+    page_head('QRコード | ' . site_name());
     echo '<main><h1>QRコード</h1><div class="banner err">リンクが正しくありません。管理画面にある、お店ごとのリンクを開いてください。</div></main>';
     page_foot();
     exit;
@@ -25,7 +25,7 @@ try {
     $name = $uid;
 }
 
-page_head('QRコード（' . $name . '） | 明石高専祭バザー王投票');
+page_head('QRコード（' . $name . '） | ' . site_name());
 ?>
 <main id="qr"
   data-api="<?= h(url('/api/qr?' . http_build_query(['s' => $uid, 'k' => $_GET['k']]))) ?>"

@@ -32,7 +32,7 @@ $logStart = (int) @filesize(APP_LOG);
 
 $servers = [];
 foreach ([[PORT, 'router.php', '8'], [PORT + 1, 'fake-supabase.php', '1']] as [$port, $script, $workers]) {
-    $servers[] = proc_open([PHP_BINARY, '-S', "127.0.0.1:$port", __DIR__ . "/$script"],
+    $servers[] = proc_open([PHP_BINARY, '-d', 'opcache.enable=0', '-S', "127.0.0.1:$port", __DIR__ . "/$script"],
         [['file', '/dev/null', 'r'], ['file', "$dir/$script.log", 'w'], ['file', "$dir/$script.log", 'a']], $pipes, null,
         ['PHP_CLI_SERVER_WORKERS' => $workers] + getenv());
 }
@@ -301,9 +301,93 @@ voting(false);
 same(tap('p1', UID1, 2000 + $n), '/tap-error?reason=used', '2 年目に使った URL も使えない');
 same(admin('GET', '/admin/import')['to'], '/admin/', '切り替え後に取り込みは出ない');
 
+// ---------------------------------------------------------------- 設定
+same(http('GET', '/admin/settings')['status'], 401, '設定は認証が必要');
+same(http('GET', '/admin/help')['status'], 401, '使い方は認証が必要');
+db()->exec('DROP TABLE app_settings');
+same([http('GET', '/')['status'], http('GET', '/logo')['status']], [200, 404], '更新直後（テーブルなし）でも投票画面は出る');
+same(admin('GET', '/admin/settings')['status'], 200, '管理画面を開くと足りないテーブルができる');
+$set = static fn (array $body, array $o = []): array => admin('POST', '/admin/settings', $body, $o);
+same($set(['action' => 'name', 'site_name' => 'x'], ['origin' => 'https://evil.example'])['status'], 403, '他サイトから設定できない');
+same($set(['action' => 'name', 'site_name' => '<i>投票2027</i>'])['to'], '/admin/settings?msg=name', 'サイト名');
+$home = http('GET', '/')['body'];
+same([substr_count($home, '&lt;i&gt;投票2027&lt;/i&gt;'), str_contains($home, '<i>')], [2, false], 'サイト名が見出しとタブに出る');
+has($set(['action' => 'name', 'site_name' => '　'])['body'], 'サイト名を入力', '空のサイト名');
+
+$png = "$dir/logo.png";
+file_put_contents($png, base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=='));
+$upload = static function (string $file): array {
+    $c = handle('POST', '/admin/settings', null, ['admin' => true]);
+    curl_setopt($c, CURLOPT_POSTFIELDS, ['action' => 'logo', 'logo' => new CURLFile($file, 'image/png', 'logo.png')]);
+    return parse($c, (string) curl_exec($c));
+};
+has(http('GET', '/')['body'], 'nitacfesta-logo.png', '最初のロゴ');
+same($upload($png)['to'], '/admin/settings?msg=logo', 'ロゴの変更');
+preg_match('#/logo\?v=[0-9a-f]+#', http('GET', '/')['body'], $m);
+$r = http('GET', $m[0] ?? '/none');
+same([$r['status'], $r['body'] === file_get_contents($png), str_contains($r['head'], 'image/png')], [200, true, true], 'ロゴの画像');
+file_put_contents("$dir/bad.png", '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>');
+has($upload("$dir/bad.png")['body'], 'PNG・JPEG・WebP', '画像でないファイルは断る');
+file_put_contents("$dir/big.png", file_get_contents($png) . str_repeat('x', LOGO_MAX_BYTES));
+has($upload("$dir/big.png")['body'], '2MBまで', '大きすぎる画像は断る');
+$set(['action' => 'logo_none']);
+same(str_contains(http('GET', '/')['body'], '<img'), false, 'ロゴを出さない');
+$set(['action' => 'logo_default']);
+has(http('GET', '/')['body'], 'nitacfesta-logo.png', '最初のロゴに戻す');
+
+$old = qr_link_key(UID1);
+$set(['action' => 'qr']);
+load_settings(fresh: true);
+same([http('GET', '/qr?s=' . UID1 . "&k=$old")['status'], http('GET', '/qr?s=' . UID1 . '&k=' . qr_link_key(UID1))['status']], [403, 200], 'QR リンクの作り直し');
+
+$th = ['suspicious_same_store_window_sec' => '10', 'suspicious_same_store_burst' => '6', 'suspicious_same_store_total' => '8', 'suspicious_min_move_sec' => '0',
+    'suspicious_self_vote_min_taps' => '7', 'suspicious_self_vote_percent' => '80', 'suspicious_total_taps' => '30'];
+same($set(['action' => 'thresholds'] + $th)['to'], '/admin/settings?msg=thresholds', '判定の数字');
+load_settings(fresh: true);
+same(suspicious_thresholds(), ['sameStoreWindowSec' => 600, 'sameStoreBurst' => 6, 'sameStoreTotal' => 8, 'minMoveSec' => 0, 'selfVoteMinTaps' => 7, 'selfVotePercent' => 80, 'totalTaps' => 30], '判定に使われる');
+has($set(['action' => 'thresholds', 'suspicious_self_vote_percent' => '101'] + $th)['body'], '範囲から外れている', '範囲外の数字は断る');
+$set(['action' => 'thresholds_default']);
+load_settings(fresh: true);
+same(suspicious_thresholds()['sameStoreWindowSec'], 300, '標準に戻す');
+
+$login = static function (string $userpwd): int {
+    $c = handle('GET', '/api/admin/stats');
+    curl_setopt($c, CURLOPT_USERPWD, $userpwd);
+    return parse($c, (string) curl_exec($c))['status'];
+};
+has($set(['action' => 'login', 'user' => 'admin', 'password' => 'short', 'confirm' => 'short'])['body'], '10文字以上', '短いパスワードは断る');
+has($set(['action' => 'login', 'user' => 'admin', 'password' => 'new-password-1', 'confirm' => 'new-password-2'])['body'], '違います', '確認の入力が違う');
+same($login('admin:pw'), 200, '誤りのときは変わらない');
+same($set(['action' => 'login', 'user' => 'festa', 'password' => 'new-password-1', 'confirm' => 'new-password-1'])['to'], '/admin/settings?msg=login', 'ログインの変更');
+same([$login('admin:pw'), $login('festa:new-password-1'), $login('festa:pw'), $login('admin:new-password-1')], [401, 200, 401, 401], '新しいログインだけが使える');
+$config = file_get_contents("$dir/config.php");
+file_put_contents("$dir/config.php", str_replace("'pw'", "'reset-by-config'", $config));
+same([$login('admin:reset-by-config'), $login('festa:new-password-1')], [200, 401], '忘れたときは config.php を書き換えると戻る');
+file_put_contents("$dir/config.php", str_replace("'" . DB . "'", "'no_such_db'", $config));
+$r = admin('GET', '/admin/');
+same([$r['status'], str_contains($r['body'], 'データベースにつながりません')], [503, true], 'DB につながらないときは案内を出し、中には入れない');
+same(http('GET', '/')['status'], 200, 'DB につながらなくても投票画面はエラーの案内を出す');
+file_put_contents("$dir/config.php", $config);
+db()->exec('DELETE FROM app_settings');
+
+// ---------------------------------------------------------------- 使い方
+require __DIR__ . '/sync-manual.php';
+same(file_get_contents(APP_DIR . '/manual.md') === manual_from_readme(), true, '使い方が README と同じ（違うときは php tests/php/sync-manual.php）');
+$help = admin('GET', '/admin/help')['body'];
+$article = substr($help, strpos($help, '<article'));
+preg_match_all('/href="#([^"]+)"/', $help, $links);
+preg_match_all('/ id="([^"]+)"/', $help, $ids);
+same(array_values(array_diff($links[1], $ids[1])), [], '使い方の中のリンク先がある');
+same(preg_match('/\*\*|```|^\||\]\(/m', strip_tags($article)), 0, '使い方に変換もれがない');
+// 飾りの記号と空白を除いた文章が、元と 1 文字も違わない
+$plain = preg_replace(['/^```.*$/m', '/^\|[-| ]+\|$/m', '/^---+$/m', '/^\s*(#{1,4} |- |\d+\. )/m', '/\]\([^)\s]+\)/', '/[\s|*`\[\]<>]+/u'], '', file_get_contents(APP_DIR . '/manual.md'));
+$shown = preg_replace('/[\s|*`\[\]<>]+/u', '', html_entity_decode(strip_tags(substr($article, 0, strpos($article, '</article>'))), ENT_QUOTES, 'UTF-8'));
+same($shown === $plain, true, '使い方の文章が欠けていない');
+same(markdown_html("1. a\n\n   ```\n   <x>\n   ```\n\n2. **b**"), "<ol><li>a<pre><code>&lt;x&gt;</code></pre>\n</li><li><strong>b</strong></li></ol>\n", '番号つきの中のコード');
+
 // サーバー側のエラーは bazaar-app/logs に出る。テスト開始後に増えた分だけを見る
 $log = (string) @file_get_contents("$dir/error.log") . substr((string) @file_get_contents(APP_LOG), $logStart);
-same(preg_match('/PHP (Warning|Fatal|Notice|Deprecated).*|Exception.*/', $log, $m) ? $m[0] : null, null, 'PHP の警告・エラーがない');
+same(preg_match('/PHP (Warning|Fatal|Notice|Deprecated).*/', $log, $m) ? $m[0] : null, null, 'PHP の警告・エラーがない');
 if ($failed === 0) {
     array_map('unlink', glob("$dir/*"));
     rmdir($dir);

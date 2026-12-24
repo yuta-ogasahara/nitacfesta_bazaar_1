@@ -45,7 +45,7 @@ $msg = MESSAGES[$reason] ?? MESSAGES['invalid'];
 // 再試行先は自サイトの /t のみ許可（オープンリダイレクト防止）
 $retryHref = $reason === 'retry' && str_starts_with($next, '/t?') ? url($next) : null;
 
-page_head($msg['title'] . ' | 明石高専祭バザー王投票');
+page_head($msg['title'] . ' | ' . site_name());
 ?>
 <main>
 <?= festa_logo() ?>

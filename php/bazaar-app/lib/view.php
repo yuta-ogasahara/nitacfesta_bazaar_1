@@ -41,14 +41,16 @@ function page_foot(array $scripts = []): void
     echo "</body>\n</html>\n";
 }
 
-/** 高専祭（NITAC FESTA 2026）のロゴ。背景は透明なので、ページ背景（ロゴと同じ #FBEC9D）になじむ */
+/** ロゴ。最初のロゴの背景は透明なので、ページ背景（ロゴと同じ #FBEC9D）になじむ */
 function festa_logo(): string
 {
-    $src = h(asset('nitacfesta-logo.png'));
-    return '<div class="festa-logo"><img src="' . $src . '" alt="NOVA NITAC FESTA 2026" width="1054" height="498" fetchpriority="high"></div>';
+    $logo = logo_image();
+    return $logo === null ? '' : '<div class="festa-logo"><img src="' . h($logo['src']) . '" alt="高専祭のロゴ" width="'
+        . $logo['width'] . '" height="' . $logo['height'] . '" fetchpriority="high"></div>';
 }
 
-const ADMIN_PAGES = ['/admin/' => '集計', '/admin/organizations' => '団体', '/admin/tags' => 'タグ・QR', '/admin/year' => '年度の切り替え'];
+const ADMIN_PAGES = ['/admin/' => '集計', '/admin/organizations' => '団体', '/admin/tags' => 'タグ・QR', '/admin/year' => '年度の切り替え',
+    '/admin/settings' => '設定', '/admin/help' => '使い方'];
 
 /** 管理画面の各ページの先頭で呼ぶ。認証とテーブルの用意をしてから、見出しとメニューを出す */
 function admin_page_head(string $title, string $current): void
@@ -68,14 +70,19 @@ function admin_begin(): void
     try {
         ensure_schema();
     } catch (Throwable $e) {
-        log_error('admin', $e);
-        http_response_code(503);
-        page_head('エラー | 管理画面', 'admin');
-        echo '<main><h1>データベースにつながりません</h1><div class="banner err">少し待って再読み込みしてください。'
-            . '直らないときは、XServer の「MySQL設定」と bazaar-app/config.php の db_host・db_name・db_user・db_password が合っているか確かめてください。</div></main>';
-        page_foot();
-        exit;
+        admin_db_error($e);
     }
+}
+
+function admin_db_error(Throwable $e): never
+{
+    log_error('admin', $e);
+    http_response_code(503);
+    page_head('エラー | 管理画面', 'admin');
+    echo '<main><h1>データベースにつながりません</h1><div class="banner err">少し待って再読み込みしてください。'
+        . '直らないときは、XServer の「MySQL設定」と bazaar-app/config.php の db_host・db_name・db_user・db_password が合っているか確かめてください。</div></main>';
+    page_foot();
+    exit;
 }
 
 /**
