@@ -94,3 +94,9 @@ CREATE TABLE IF NOT EXISTS settings (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 INSERT IGNORE INTO settings (id) VALUES (1);
+
+-- 管理画面の「設定」で変えた項目だけが入る。無い項目は config.php か標準の値を使う
+CREATE TABLE IF NOT EXISTS app_settings (
+  name  VARCHAR(60) CHARACTER SET ascii COLLATE ascii_bin NOT NULL PRIMARY KEY,
+  value LONGBLOB NOT NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

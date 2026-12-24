@@ -18,11 +18,11 @@ function qr_ttl(): int
     return max(30, int_config('qr_ttl_sec', 90));
 }
 
-/** 店舗ごとの QR ページの鍵。リンクを知っている人だけが QR を出せる。qr_link_salt を変えると全リンクが無効になる */
+/** 店舗ごとの QR ページの鍵。リンクを知っている人だけが QR を出せる。管理画面の「設定」で全リンクを作り直せる */
 function qr_link_key(string $uid): string
 {
     $key = parse_key(config('sdm_mac_key'));
-    return substr(hash_hmac('sha256', 'qr-link:' . (string) config('qr_link_salt') . ':' . $uid, $key), 0, 20);
+    return substr(hash_hmac('sha256', 'qr-link:' . (setting('qr_link_salt') ?? (string) config('qr_link_salt')) . ':' . $uid, $key), 0, 20);
 }
 
 /** QR ページの URL（管理画面に一覧で出す） */

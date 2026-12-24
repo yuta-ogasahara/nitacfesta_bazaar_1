@@ -96,10 +96,12 @@ function plain_time(?string $at): string
     return $at === null ? '' : substr($at, 0, 19);
 }
 
-/** テーブルがまだ無ければ作る。管理画面を開いたときに呼ぶ */
+/** 足りないテーブルがあれば作る。管理画面を開いたときに呼ぶ */
 function ensure_schema(): void
 {
     try {
+        // 最後に足したテーブルまであれば、すべてそろっている。テーブルを足したらここも変える
+        db_int('SELECT COUNT(*) FROM app_settings');
         if (db_int('SELECT COUNT(*) FROM settings') === 1) {
             return;
         }

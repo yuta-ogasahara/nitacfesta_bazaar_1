@@ -63,12 +63,12 @@ function query_admin_summary(): array
 
 function int_config(string $name, int $fallback): int
 {
-    $v = config($name);
+    $v = setting($name) ?? config($name);
     return is_numeric($v) && (int) $v >= 0 ? (int) $v : $fallback;
 }
 
 /**
- * 要注意の判定に使う数字。config.php で変えられる（書いていなければこの既定値）。
+ * 要注意の判定に使う数字。管理画面の「設定」、config.php、この既定値の順に使う。
  * 前提: 1 回の買い物でタッチは 1 回、タグは店の人が見ている、スタッフも買えば投票してよい
  */
 function suspicious_thresholds(): array
@@ -320,6 +320,17 @@ function safe_equal(string $a, string $b): bool
 
 function is_authorized_admin(): bool
 {
+    $s = load_settings();
+    if (login_from_settings($s)) {
+        $cred = basic_credentials();
+        if ($cred === null) {
+            return false;
+        }
+        $okPass = password_verify($cred[1], $s['admin_password_hash']);
+        return safe_equal($cred[0], $s['admin_user']) && $okPass;
+    }
+
+    // 「設定」で変えていなければ config.php のもの
     $user = (string) config('admin_user');
     $pass = (string) config('admin_password');
     if ($user === '' || $pass === '') {
@@ -337,8 +348,13 @@ function is_authorized_admin(): bool
 /** 管理画面・管理用 API の先頭で呼ぶ。認証できなければ 401 で終了する */
 function require_admin(): void
 {
-    if (is_authorized_admin()) {
-        return;
+    try {
+        if (is_authorized_admin()) {
+            return;
+        }
+    } catch (Throwable $e) {
+        // パスワードを確かめられないので、中には入れずに案内だけ出す
+        admin_db_error($e);
     }
     http_response_code(401);
     no_store();

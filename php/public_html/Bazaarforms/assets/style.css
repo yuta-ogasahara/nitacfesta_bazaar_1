@@ -175,3 +175,23 @@ h2 { font-size: 1.1rem; margin: 24px 0 8px; }
 @media (max-width: 760px) {
   .admin .row-form { grid-template-columns: 1fr; }
 }
+.admin .inline-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.admin .logo-preview { background: var(--bg); border-radius: 8px; padding: 12px; margin-bottom: 12px; }
+.admin .logo-preview img { display: block; max-width: 100%; max-height: 200px; width: auto; height: auto; margin: 0 auto; }
+.admin .thresholds h3 { font-size: 1rem; margin: 16px 0 0; }
+.admin .thresholds p { margin: 8px 0; line-height: 2.6; }
+.admin input.num-input:not([type=checkbox]) { display: inline-block; width: 5.5em; margin: 0 4px; padding: 6px 8px; }
+/* 管理画面: 使い方 */
+.admin main.manual { max-width: 800px; }
+.manual article h2 { font-size: 1.35rem; margin: 0 0 12px; scroll-margin-top: 12px; }
+.manual article h3 { font-size: 1.1rem; margin: 24px 0 8px; scroll-margin-top: 12px; }
+.manual article hr { border: 0; border-top: 2px solid var(--border); margin: 28px 0; }
+.manual article table { display: block; overflow-x: auto; }
+.manual article th { white-space: nowrap; }
+.manual article td { min-width: 7em; vertical-align: top; }
+.manual pre { overflow-x: auto; background: var(--tint); border-radius: 8px; padding: 12px; }
+.manual code { overflow-wrap: anywhere; }
+@media (max-width: 560px) {
+  .admin-nav nav { flex-wrap: wrap; }
+  .admin-nav a { padding: 8px 10px; }
+}

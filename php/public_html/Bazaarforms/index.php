@@ -14,10 +14,10 @@ try {
     ['orgs' => $orgs, 'view' => $view, 'voting' => $voting] = load_home_data($sessionId, true);
 } catch (Throwable $e) {
     log_error('home', $e);
-    page_head('明石高専祭バザー王投票');
+    page_head(site_name());
     ?>
 <main>
-<h1>明石高専祭バザー王投票</h1>
+<h1><?= h(site_name()) ?></h1>
 <div class="banner warn">読み込みに失敗しました。投票権は失われていません。少し待って、再読み込みしてください。</div>
 <a class="btn" href="<?= h(url('/')) ?>">再読み込み</a>
 </main>
@@ -53,7 +53,7 @@ const HOWTO_STEPS = [
     ['好きな団体に投票する', 'この画面から、一番おいしかった・応援したいお店に貯めた票を投票してください！'],
 ];
 
-page_head('明石高専祭バザー王投票');
+page_head(site_name());
 ?>
 <main class="home" id="home"
   data-home="<?= h(url('/')) ?>"
@@ -62,7 +62,7 @@ page_head('明石高専祭バザー王投票');
   data-closed="<?= $voting['closed'] ? '1' : '0' ?>"
   data-history="<?= count($view['history']) ?>">
 <?= festa_logo() ?>
-<h1>明石高専祭バザー王投票</h1>
+<h1><?= h(site_name()) ?></h1>
 
 <div class="howto-open"><button type="button" id="howto-open">使い方</button></div>
 <div class="modal-bg" id="howto" role="dialog" aria-modal="true" aria-labelledby="howto-title" hidden>

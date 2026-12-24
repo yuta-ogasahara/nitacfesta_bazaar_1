@@ -42,4 +42,6 @@ require_once __DIR__ . '/qr.php';
 require_once __DIR__ . '/manage.php';
 require_once __DIR__ . '/export.php';
 require_once __DIR__ . '/import.php';
+require_once __DIR__ . '/settings.php';
+require_once __DIR__ . '/markdown.php';
 require_once __DIR__ . '/view.php';
